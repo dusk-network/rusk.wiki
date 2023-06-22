@@ -31,18 +31,40 @@ struct Event<T> {
 | event's topic | `[u8]` | bytes represent the topic of the target in utf-8 |
 | data | `[u8]` | bytes represent the data of this event |
 
-## Request
+## Message
+
+A message is sent from a consumer (e.g. wallets) to `Rusk` or from `Rusk` to a consumer.
+It contains the `Event` to dispatch plus `Headers` _HTTP-like_ with additional information.
+
 ```rust
-struct Request {
+struct Message {
     headers: HashMap<String, String>,
     event: Event
 }
 ```
 
-### Request's serialization
+### Message's serialization
 | Field | Type | Description |
 | ----- |  ----- | ----- |
 | headers' length | `u32`| The length of the headers  |
 | headers | `[u8]` | bytes represent the headers of the request in JSON format |
 | event | `[u8]` | See [event's serialization](#events-serialization)
+
+
+## Headers
+The headers are key / value struct, `{ String : String }`.
+
+1. The `key` is case-insensitive
+2. The prefix `Rusk-` for the header name is reserved
+3. Any header starting with the prefix `X-` will be included back as-is from a request to a response.
+
+e.g.
+```json
+{ 
+    "Content-Type" : "application/json",
+    "Rusk-Version" : "0.10.2",
+    "X-Request-Id" : "12be34ef"
+}
+```
+
 
