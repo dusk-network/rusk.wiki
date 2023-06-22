@@ -57,6 +57,7 @@ The headers are key / value struct, `{ String : String }`.
 1. The `key` is case-insensitive
 2. The prefix `Rusk-` for the header name is reserved
 3. Any header starting with the prefix `X-` will be included back as-is from a request to a response.
+4. Any header not recognized by Rusk without the prefix `X-` will be ignored from a request and not included in the response.
 
 e.g.
 ```json
