@@ -12,8 +12,6 @@ enum Target {
 ## Event
 ```rust
 struct Event<T> {
-    cancelable: bool,
-    capturable: bool,
     data: T,
     target: Target,
     topic: &'static str.
