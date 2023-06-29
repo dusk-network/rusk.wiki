@@ -21,7 +21,6 @@ struct Event<T> {
 ### Event's serialization
 | Field | Type | Description |
 | ----- |  ----- | ----- |
-| event's flags | `u8` | The event's boolean flag (e.g. `cancelable`, `capturable`) |
 | target's type | `u8`| The target's type |
 | target's name length | `u32` | little endian |
 | target's name | `[u8]` | bytes represent the name of the target in utf-8 |
