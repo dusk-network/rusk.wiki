@@ -47,11 +47,11 @@ The version is determined at the discretion of the implementer. If the implement
 
 | SemVer | Bytes representation |
 | ----- |  ----- 
-| "0.13.5" | 000d 0500 |
-| "1.0.19" | 0100 1300 |
-| "3.21.30-rc.0" | 0315 1e80 |
-| "3.21.30-rc.1" | 0315 1e81 |
-| "3.21.30-pre.1" | 0315 1e81 |
+| "0.13.5" | `000d 0500` |
+| "1.0.19" | `0100 1300` |
+| "3.21.30-rc.0" | `0315 1e80` |
+| "3.21.30-rc.1" | `0315 1e81` |
+| "3.21.30-pre.1" | `0315 1e81` |
 
 It's important to note that there is no distinction between the last two representations. Regardless of whether it is labeled as `pre`, `alpha`, or `rc`, within this particular subset of semver, it always indicates a pre-release version.
 
