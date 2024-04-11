@@ -1,14 +1,17 @@
+# RUES (Rusk Universal Event System)
+
 The Rusk Universal Event System (RUES) is a key component of the Dusk blockchain network, facilitating real-time communication and interactions across the ecosystem. This document delineates the specifications for event dispatch, subscription, and unsubscription within the RUES framework for external clients.
 
-## Events operations
-
-Clients may engage with a Rusk node through the operations: dispatch, subscribe, and unsubscribe. These interactions employ the HTTP protocol. An active [session](#session-management) between the client and the node is a prerequisite for receiving events.
+Clients may engage with a Rusk node through the operations: [dispatch](#event-dispatch), [subscribe](#event-subscription), and [unsubscribe](#event-unsubscription). These interactions employ the HTTP protocol. An active [session](#session-management) between the client and the node is a prerequisite for receiving events.
 
 ## Session Management
 
 ### Initialization
 
 A session is established through an initial handshake, which involves requesting a WebSocket connection from a Rusk node. A successful handshake results in the client receiving a `Rusk-Session-Id` as the initial message, which is essential for subsequent event subscription and unsubscription actions. This session identifier is recommended to be a unique value derived by salting the [Sec-WebSocket-Key](https://websockets.spec.whatwg.org/#websocket-opening-handshake). Future implementations may consider using [HTTP Origin-Bound Authentication (HOBA)](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/WWW-Authenticate#http_origin-bound_authentication_hoba).
+
+> [!NOTE]
+> A node may refuse the connection at its discretion. Reasons for refusal can include, among others, an excessive number of current connections or the node's configurations restricting the availability of event interactions to external clients.
 
 ### Persistence
 
@@ -26,12 +29,6 @@ Clients subscribe to events by issuing a GET HTTP request to the node, structure
 GET https://[node address]/events/[component]/[target]/[topic]
 ```
 
-Subscription to multiple topics under the same target is achievable in a single request by listing the topics, separated by commas:
-
-```
-GET https://[node address]/events/[component]/[target]/[topic1],[topic2],…
-```
-
 ### Example
 
 A hypothetical events subscription for a contract could be:
@@ -42,13 +39,6 @@ GET https://nodes.dusk.network/events/contracts/H9HRci8iW23cL1V8oKRNCGGasDCZYoXe
 GET https://nodes.dusk.network/events/contracts/H9HRci8iW23cL1V8oKRNCGGasDCZYoXepWgaTpD53x2M/item-removed
 
 GET https://nodes.dusk.network/events/contracts/H9HRci8iW23cL1V8oKRNCGGasDCZYoXepWgaTpD53x2M/item-changed
-
-```
-
-That would be equivalent to:
-
-```
-GET https://nodes.dusk.network/events/contracts/H9HRci8iW23cL1V8oKRNCGGasDCZYoXepWgaTpD53x2M/item-added,item-removed,item-changed
 ```
 
 ### List of HTTP headers
@@ -67,10 +57,10 @@ GET https://nodes.dusk.network/events/contracts/H9HRci8iW23cL1V8oKRNCGGasDCZYoXe
 | `424 Failed Dependency` | `Rusk-Session-Id` issues              |
 | `404 Not Found`         | `[component]` or `[target]` not found |
 
-> [!NOTE]
-> 
-> 1. Clients may subscribe to events that the contract may never actually emit.
-> 2. The encoding of the contract's address follows the base58 format, mirroring the encoding used for wallet addresses.
+### Note
+
+1. Clients may subscribe to events that the contract may never actually emit.
+2. The encoding of the contract's address follows the base58 format, mirroring the encoding used for wallet addresses.
 
 ## Event Unsubscription
 
@@ -91,12 +81,6 @@ DELETE  https://nodes.dusk.network/events/contracts/H9HRci8iW23cL1V8oKRNCGGasDCZ
 
 ```
 
-That would be equivalent to:
-
-```
-DELETE  https://nodes.dusk.network/events/contracts/H9HRci8iW23cL1V8oKRNCGGasDCZYoXepWgaTpD53x2M/item-added,item-removed,item-changed
-```
-
 ### List of HTTP headers
 
 | Name              | Description                           |
@@ -108,14 +92,14 @@ DELETE  https://nodes.dusk.network/events/contracts/H9HRci8iW23cL1V8oKRNCGGasDCZ
 
 | Status code             | When                                             |
 | ----------------------- | ------------------------------------------------ |
-| `200 OK`                | Successful subscription                          |
+| `200 OK`                | Successful unsubscription                        |
 | `400 Bad Request`       | `Rusk-Version` incompatibility                   |
 | `424 Failed Dependency` | `Rusk-Session-Id` issues                         |
 | `404 Not Found`         | `[component]`, `[target]` or `[topic]` not found |
 
-> [!NOTE]
->
-> A prerequisite for unsubscribing from a `topic` is that it must have been previously subscribed to; failure to meet this condition will result in a `404 Not Found` error. This represents a notable distinction from the subscription process.
+### Note
+
+A prerequisite for unsubscribing from a `topic` is that it must have been previously subscribed to; failure to meet this condition will result in a `404 Not Found` error. This represents a notable distinction from the subscription process.
 
 ## Event Dispatch
 
@@ -180,6 +164,26 @@ The message's header mimic the HTTP header, and are stored in a JSON key / value
 | `Content-Type`     | Usually `application/json` or `application/octet-stream`                                               |
 | `Content-Length`   | The length of the message body in octets (8-bit bytes).                                                |
 
-> [!NOTE]
->
-> The streaming of messages at the moment is not supported, since we're not expecting a single event to deliver more than 2^63 bytes.
+#### Note
+
+The streaming of messages at the moment is not supported, since we're not expecting a single event to deliver more than 2^63 bytes.
+
+## Event Restrictions
+
+Event interactions with a node, including dispatching, subscribing, and unsubscribing, are facilitated through HTTP methods and share a common URL structure tailored to each event. This setup allows for granular access control at the proxy level, enabling precise restriction of event operations even when the node permits external client interactions.
+
+### Access Control Examples
+
+The following table illustrates various access restrictions that can be applied to event operations based on HTTP methods and URL patterns:
+
+| Restriction                                                                            | Description                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DENY GET /events/`                                                                    | Blocks [subscription](#event-subscription) and [unsubscription](#event-unsubscription) operations (unsubscription requires a pre-existing subscription); however, [dispatching](#event-dispatch) events remains permitted.                                                 |
+| `DENY GET, POST /events/`                                                              | Prevents [subscription](#event-subscription), [unsubscription](#event-unsubscription), and [dispatching](#event-dispatch) operations across all events.                                                                                                                    |
+| `DENY GET, POST /events/contracts`                                                     | Disallows [subscription](#event-subscription), [unsubscription](#event-unsubscription), and [dispatching](#event-dispatch) for events related to the `contracts` component, while permitting these operations for other components (e.g., `chain`).                        |
+| `DENY GET, POST /events/contracts/H9HRci8iW23cL1V8oKRNCGGasDCZYoXepWgaTpD53x2M`        | Restricts [subscription](#event-subscription), [unsubscription](#event-unsubscription), and [dispatching](#event-dispatch) for events associated with the specific contract `H9HRci8iW23cL1V8oKRNCGGasDCZYoXepWgaTpD53x2M`, but allows for other contracts and components. |
+| `DENY GET /events/contracts/H9HRci8iW23cL1V8oKRNCGGasDCZYoXepWgaTpD53x2M/item-changed` | Blocks [subscription](#event-subscription) to the specific event `item-changed` for the target contract.                                                                                                                                                                   |
+| `DENY POST /events/contracts/H9HRci8iW23cL1V8oKRNCGGasDCZYoXepWgaTpD53x2M/sync`        | Prohibits [dispatching](#event-dispatch) the specific event `sync` for the targeted contract.                                                                                                                                                                              |
+| `DENY POST /events/contracts/*/sync`                                                   | Forbids [dispatching](#event-dispatch) the `sync` event for any contract within the `contracts` component.                                                                                                                                                                 |
+
+This structured approach ensures that nodes can maintain a high degree of security and operational integrity by precisely controlling how and by whom event operations are conducted.
