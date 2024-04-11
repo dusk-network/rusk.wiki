@@ -1,5 +1,3 @@
-# RUES (Rusk Universal Event System)
-
 The Rusk Universal Event System (RUES) is a key component of the Dusk blockchain network, facilitating real-time communication and interactions across the ecosystem. This document delineates the specifications for event dispatch, subscription, and unsubscription within the RUES framework for external clients.
 
 Clients may engage with a Rusk node through the operations: [dispatch](#event-dispatch), [subscribe](#event-subscription), and [unsubscribe](#event-unsubscription). These interactions employ the HTTP protocol. An active [session](#session-management) between the client and the node is a prerequisite for receiving events.
