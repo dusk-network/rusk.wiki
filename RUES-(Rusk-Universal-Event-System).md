@@ -201,7 +201,7 @@ The message's header mimic the HTTP header, and are stored in a JSON key / value
 
 | Name               | Description                                                                                                                    |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `Content-Location` | Event dispatch URL's pathname (e.g. `/on/item-added/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da |
+| `Content-Location` | Event dispatch URL's pathname (e.g. `/on/item-added/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da` |
 | `Content-Type`     | Usually `application/json` or `application/octet-stream`                                                                       |
 | `Content-Length`   | The length of the message body in octets (8-bit bytes).                                                                        |
 
