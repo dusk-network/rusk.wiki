@@ -25,50 +25,41 @@ Either party — client or Rusk node — may terminate a session by closing the 
 Events within the system, whether they are dispatched, subscribed to, or unsubscribed from, are uniformly identified by a unique relative URL. This URL is structured as follows:
 
 ```
-/on/[topic]/[component]/[entity?]
+/on/[target]/[topic]
 ```
 
 The components of this URL are detailed in the table below:
 
-| URL Part | Value         | Description                                                                      |
-| -------- | ------------- | -------------------------------------------------------------------------------- |
-| pathname | `on`          | A fixed value that designates the events service.                                |
-| pathname | `[topic]`     | The specific topic of the event.                                                 |
-| pathname | `[component]` | The `component` targeted by the event (e.g., `contracts`, `transactions`, etc.). |
-| pathname | `[entity?]`   | An optional entity within the component that the event targets.                  |
+| URL      | Value      | Description                                       |
+| -------- | ---------- | ------------------------------------------------- |
+| pathname | `on`       | A fixed value that designates the events service. |
+| pathname | `[target]` | The event target.                                 |
+| pathname | `[topic]`  | The specific topic of the event.                  |
 
-## Examples
+## Event Target Specification
 
-1. A `deploy` event related to a specific contract:
+In the RUES system, the `[target]` portion of the URL uniquely identifies the target of the event. This segment can represent a general `component` or a specific element within that component. Examples of general component targets include:
 
-   ```
-   /on/deploy/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da
-   ```
+```
+/on/contracts/deploy
+/on/transactions/accepted
+```
 
-2. A `deploy` event applicable to all contracts:
+For more specific targeting, the URL can specify an individual element within a component, utilizing the colon `:` character to delineate the element. Here are some examples:
 
-   ```
-   /on/deploy/contracts
-   ```
+```
+/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/deploy
+/on/transactions:fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08/accepted
+```
 
-3. An `accepted` event for a specific transaction:
+In these URLs, the colon `:` serves as a delimiter that differentiates between the component and its specific element. It is important to note that when the colon appears as part of a component or element name, it must be URL-encoded as `%3A`. However, when used as a delimiter as shown above, it must not be encoded.
 
-   ```
-   /on/accepted/transactions/fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08
-   ```
-
-4. An `accepted` event for all transactions:
-
-   ```
-   /on/accepted/transactions
-   ```
-
-   # Event Subscription
+# Event Subscription
 
 Clients subscribe to events by issuing a GET HTTP request to the node, structured as follows:
 
 ```
-GET https://[node address][event-identification]
+GET https://[node address][event identification]
 ```
 
 ## Example
@@ -76,11 +67,11 @@ GET https://[node address][event-identification]
 A hypothetical events subscription for a contract could be:
 
 ```
-GET https://nodes.dusk.network/on/item-added/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da
+GET https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/item-added
 
-GET https://nodes.dusk.network/on/item-removed/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da
+GET https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/item-removed
 
-GET https://nodes.dusk.network/on/item-changed/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da
+GET https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/item-changed
 ```
 
 ## List of HTTP headers
@@ -109,17 +100,17 @@ GET https://nodes.dusk.network/on/item-changed/contracts/efda355bc94a3be09006dc9
 Unsubscription mimics the subscription process but employs the `DELETE` method:
 
 ```
-DELETE https://[node address][event-identification]
+DELETE https://[node address][event identification]
 ```
 
 ## Example
 
 ```
-DELETE https://nodes.dusk.network/on/item-added/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da
+DELETE https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/item-changed
 
-DELETE https://nodes.dusk.network/on/item-removed/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da
+DELETE https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/item-removed
 
-DELETE https://nodes.dusk.network/on/item-changed/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da
+DELETE https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/item-changed
 ```
 
 ## List of HTTP headers
@@ -147,7 +138,7 @@ DELETE https://nodes.dusk.network/on/item-changed/contracts/efda355bc94a3be09006
 To dispatch events, clients use a POST request, potentially including a payload in the request body:
 
 ```
-POST https://[node address][event-identification]
+POST https://[node address][event identification]
 ```
 
 Dispatching an event is very different from the other two method, since it will most likely have a `body`, that is the `payload` of the event.
@@ -155,7 +146,7 @@ Dispatching an event is very different from the other two method, since it will 
 ## Example
 
 ```
-POST https://nodes.dusk.network/on/sync/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da
+POST https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/sync
 
 [content]
 ```
@@ -199,15 +190,15 @@ Subscribed events are delivered via the WebSocket connection in binary format, s
 
 The message's header mimic the HTTP header, and are stored in a JSON key / value dictonary of type `{ String : String }`
 
-| Name               | Description                                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `Content-Location` | Event dispatch URL's pathname (e.g. `/on/item-added/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da` |
-| `Content-Type`     | Usually `application/json` or `application/octet-stream`                                                                       |
-| `Content-Length`   | The length of the message body in octets (8-bit bytes).                                                                        |
+| Name               | Description                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `Content-Location` | Event dispatch URL's pathname (e.g. `/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/item-added` |
+| `Content-Type`     | Usually `application/json` or `application/octet-stream`                                                                        |
+| `Content-Length`   | The length of the message body in octets (8-bit bytes).                                                                         |
 
 > [!IMPORTANT]
 >
-> The `Content-Location` can contains `[entity]` even if the subscription was made only on a `component`. For example `GET /on/deploy/contracts` will contain as `Content-Location` the contract that was deployed: `/on/deploy/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da`
+> The `Content-Location` header consistently includes the complete identifier for the target of the event. For instance, if the operation is `GET /on/deploy/contracts`, the `Content-Location` will specify the exact contract affected by the event, such as `/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/item-added`.
 
 > [!NOTE]
 >
@@ -225,10 +216,11 @@ The following table illustrates various access restrictions that can be applied 
 | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DENY GET /on/`                                                                                        | Blocks [subscription](#event-subscription) and [unsubscription](#event-unsubscription) operations (unsubscription requires a pre-existing subscription); however, [dispatching](#event-dispatch) events remains permitted.                                                                     |
 | `DENY GET, POST /on/`                                                                                  | Prevents [subscription](#event-subscription), [unsubscription](#event-unsubscription), and [dispatching](#event-dispatch) operations across all events.                                                                                                                                        |
-| `DENY GET, POST /on/*/contracts`                                                                       | Disallows [subscription](#event-subscription), [unsubscription](#event-unsubscription), and [dispatching](#event-dispatch) for events related to the `contracts` component, while permitting these operations for other components (e.g., `chain`).                                            |
-| `DENY GET, POST /on/*/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da`      | Restricts [subscription](#event-subscription), [unsubscription](#event-unsubscription), and [dispatching](#event-dispatch) for events associated with the specific contract `efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da`, but allows for other contracts and components. |
-| `DENY GET /on/item-changed/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da` | Blocks [subscription](#event-subscription) to the specific event `item-changed` for the target contract.                                                                                                                                                                                       |
-| `DENY POST /on/sync/contracts/efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da`        | Prohibits [dispatching](#event-dispatch) the specific event `sync` for the targeted contract.                                                                                                                                                                                                  |
-| `DENY POST /on/sync/contracts/`                                                                        | Forbids [dispatching](#event-dispatch) the `sync` event for any contract within the `contracts` component.                                                                                                                                                                                     |
+| `DENY GET, POST /on/contracts/ `                                                                       | Disallows [subscription](#event-subscription), [unsubscription](#event-unsubscription), and [dispatching](#event-dispatch) for events related to the `contracts` component, while permitting these operations for contracts' entities and other components (e.g., `chain`).                    |
+| `DENY GET, POST /on/contracts:*/ `                                                                     | Disallows [subscription](#event-subscription), [unsubscription](#event-unsubscription), and [dispatching](#event-dispatch) for events related to the contracts' elements, while permitting these operations for `contracts` and other components (e.g., `chain`).                              |
+| `DENY GET, POST /on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/*`      | Restricts [subscription](#event-subscription), [unsubscription](#event-unsubscription), and [dispatching](#event-dispatch) for events associated with the specific contract `efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da`, but allows for other contracts and components. |
+| `DENY GET /on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/item-changed` | Blocks [subscription](#event-subscription) to the specific event `item-changed` for the target contract.                                                                                                                                                                                       |
+| `DENY POST /on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/sync/`       | Prohibits [dispatching](#event-dispatch) the specific event `sync` for the targeted contract.                                                                                                                                                                                                  |
+| `DENY POST /on/contracts/sync`                                                                         | Forbids [dispatching](#event-dispatch) the `sync` event for any contract within the `contracts` component.                                                                                                                                                                                     |
 
 This structured approach ensures that nodes can maintain a high degree of security and operational integrity by precisely controlling how and by whom event operations are conducted.
