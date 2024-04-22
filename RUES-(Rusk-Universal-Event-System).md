@@ -52,7 +52,8 @@ For more specific targeting, the URL can specify an individual element within a 
 /on/transactions:fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08/accepted
 ```
 
-In these URLs, the colon `:` serves as a delimiter that differentiates between the component and its specific element. It is important to note that when the colon appears as part of a component or element name, it must be URL-encoded as `%3A`. However, when used as a delimiter as shown above, it must not be encoded.
+> [!IMPORTANT]
+> In these URLs, the colon `:` serves as a delimiter that differentiates between the component and its specific element. It is important to note that when the colon appears as part of a component or element name, it must be URL-encoded as `%3A`. However, when used as a delimiter as shown above, it must not be encoded.
 
 # Event Subscription
 
