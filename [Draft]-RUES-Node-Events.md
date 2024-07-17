@@ -22,22 +22,23 @@ Emitted when a block is accepted.
 
 ```json
 {
-  "block": {
-    "header": {
-      "gasLimit": 5000000000,
-      "hash": "488a0419e03013a48823f017be790d01d39557478670c9a173099a06da3d739e",
-      "height": 1963,
-      "iteration": 0,
-      "prevBlockHash": "619e835b9bded6fc4ed39fd5dd9cedf9a61b3e9c54ee1b15b8067766b3215e52",
-      "seed": "afa035b209e5f12080f671dcad2cee56679e6d8689e91776abb4487dc4e72cc1b21c0c044869a7ab87a60ed050e9fb6c",
-      "stateHash": "ccdc3b146fd05ddb872fe3531253bc9f327ee55063e812c7c09b5166be6978d7",
-      "timestamp": 1720792561,
-      "txRoot": "0000000000000000000000000000000000000000000000000000000000000000",
-      "version": 0
-      "label": "final"
-    },
-    "transactions": []
-  }
+  "header": {
+    "gasLimit": 5000000000,
+    "hash": "488a0419e03013a48823f017be790d01d39557478670c9a173099a06da3d739e",
+    "height": 1963,
+    "iteration": 0,
+    "prevBlockHash": "619e835b9bded6fc4ed39fd5dd9cedf9a61b3e9c54ee1b15b8067766b3215e52",
+    "seed": "afa035b209e5f12080f671dcad2cee56679e6d8689e91776abb4487dc4e72cc1b21c0c044869a7ab87a60ed050e9fb6c",
+    "stateHash": "ccdc3b146fd05ddb872fe3531253bc9f327ee55063e812c7c09b5166be6978d7",
+    "eventHash": "7d8796eb6615b90c7c218e36055ee723f9cb3521353ef278bdd50df641b3cdcc",
+    "timestamp": 1720792561,
+    "txRoot": "0000000000000000000000000000000000000000000000000000000000000000",
+    "version": 0
+    "label": "final"
+  },
+  "transactions": [
+    "fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08"
+  ]
 }
 ```
 
@@ -57,7 +58,8 @@ Emitted when a block's state change (e.g. become `confirmed`, `finalized`, or `r
 
 ```json
 {
-  "state": "confirmed"
+  "state": "confirmed",
+  "atHeight": 100
 }
 ```
 
@@ -80,7 +82,17 @@ Emitted when a transaction is included in mempool.
 ### Payload example
 
 ```json
-  // TDB
+{
+  "raw": "",
+  "id": "fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08",
+  "gasLimit": 5000000000,
+  "gasPrice": 1,
+  "callData": {
+    "contractId": "",
+    "fnName": "",
+    "data": ""
+  }
+}
 ```
 
 ## `on/transactions/removed`
@@ -98,5 +110,52 @@ Emitted when a transaction is removed from mempool.
 ### Payload example
 
 ```json
-  // TDB
+{
+  "raw": "",
+  "id": "fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08",
+  "gasLimit": 5000000000,
+  "gasPrice": 1,
+  "callData": {
+    "contractId": "",
+    "fnName": "",
+    "data": ""
+  }
+}
+```
+
+## `on/transactions/executed`
+
+Emitted when a transaction is executed (included in a block)
+
+### List of headers
+
+| Name               | Description                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `Content-Location` | e.g. `/on/transactions:fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08/executed` |
+| `Content-Type`     | `application/json`                                                                                |
+| `Content-Length`   | The length of the payload in octets (8-bit bytes).                                                |
+
+### Payload example
+
+```json
+{
+  "tx": {
+    "raw": "",
+    "id": "fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08",
+    "gasLimit": 5000000000,
+    "gasPrice": 1,
+    "callData": {
+      "contractId": "efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da",
+      "fnName": "foo",
+      "data": ""
+    }
+  },
+  "err": "",
+  "gasSpent": 1234,
+  "blockHash": "488a0419e03013a48823f017be790d01d39557478670c9a173099a06da3d739e",
+  "blockHeight": 1963,
+  "blockTimestamp": 1720792561,
+  "id": "fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08",
+  "raw": ""
+}
 ```
