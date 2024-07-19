@@ -83,15 +83,70 @@ Emitted when a transaction is included in mempool.
 
 ```json
 {
-  "raw": "",
-  "id": "fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08",
-  "gasLimit": 5000000000,
-  "gasPrice": 1,
-  "callData": {
-    "contractId": "",
-    "fnName": "",
-    "data": ""
-  }
+    "skeleton": {
+        "root": "5652abab22a71939a2d0a485411a5be1abc4e39e6d6494031774ffd4c35d8d5d",
+        "nullifiers": [
+            "c735c883379886aec04e2a769c72e57c89dc42a93dbd2b312e353784ab973456"
+        ],
+        "max_fee": 1000000000,
+        "deposit": 30000,
+        "outputs": [
+            {
+                "encrypted_data": [
+                    "c934c6feb4eced632dbd3e9f97d529e530a84491a1b2b6d619b371c0dab46a52",
+                    "a5ffce0dbf8fdbd7c06dcc446a2cd3c4806c596b2731cbdd74d4cbaaeaacc56a",
+                    "14372a88ac77f9cae521438f0baf1711f010d26a03e0b9b8797b7e1db6667d3a"
+                ],
+                "nonce": "dfa1a6083501ac99de9ae784e8734541c417ceb396516a96e0ab38d23cd8b838",
+                "note_type": 1,
+                "stealth_address": "RF2rhjf8Viv1Cn7rmhvdkYQJb9byMsuF1uuoa2rfTHfnUUPj9xxVdcg9ryLsDBNrP27U2SHk7wwT2qU1xqYcuqN",
+                "value_commitment": [
+                    "c0b9fa836966b9ee6b6600b1067383a491bbe0742a9c2029bff2a8b89dd3703a",
+                    "94a38fa38123ed9e639f7efcdba92e9699edfb8fdc068f16a257a76ad452a605"
+                ],
+                "sender": {
+                    "encrypted": [
+                        [
+                            "0dc13357d8821a5ce9893586aedadfff8b6338495ed9c2029602be507c0c4411",
+                            "c2830b9c9f3580b44a6c085dd13ed2b096e9b3685efe17ec57e780df904d6334"
+                        ],
+                        [
+                            "0dc13357d8821a5ce9893586aedadfff8b6338495ed9c2029602be507c0c4411",
+                            "c2830b9c9f3580b44a6c085dd13ed2b096e9b3685efe17ec57e780df904d6334"
+                        ]
+                    ]
+                }
+            },
+            {
+                "encrypted_data": [
+                    "c934c6feb4eced632dbd3e9f97d529e530a84491a1b2b6d619b371c0dab46a52",
+                    "a5ffce0dbf8fdbd7c06dcc446a2cd3c4806c596b2731cbdd74d4cbaaeaacc56a",
+                    "14372a88ac77f9cae521438f0baf1711f010d26a03e0b9b8797b7e1db6667d3a"
+                ],
+                "nonce": "dfa1a6083501ac99de9ae784e8734541c417ceb396516a96e0ab38d23cd8b838",
+                "note_type": 1,
+                "stealth_address": "RF2rhjf8Viv1Cn7rmhvdkYQJb9byMsuF1uuoa2rfTHfnUUPj9xxVdcg9ryLsDBNrP27U2SHk7wwT2qU1xqYcuqN",
+                "value_commitment": [
+                    "c0b9fa836966b9ee6b6600b1067383a491bbe0742a9c2029bff2a8b89dd3703a",
+                    "94a38fa38123ed9e639f7efcdba92e9699edfb8fdc068f16a257a76ad452a605"
+                ],
+                "sender": {
+                    "contract": "3MUw6nf27LcoFhR5spL1Fr7KPQMYLBiwHd9fykeqCMw9SLXyofBM7GNNpuFGPPdz5zugS93SE3RtS2PT6JFrKH47"
+                }
+            }
+        ]
+    },
+    "call": {
+        "contract_id": "02000000000000000000000",
+        "fn_name": "stake",
+        "fn_args": "...omissis byte array..."
+    },
+    "fee": {
+        "gas_limit": 500000000,
+        "gas_price": 2,
+        "stealth_address": "33YyPMbYEJmPtrdzJqPKyMHh7S84qqZeLQiWe3njrW9cAFvtXWQfpXC5nVY1WyMLnpwgZnWCWeJmHmFrDZNwBFoi"
+    },
+    "proof": "...omissis byte array..."
 }
 ```
 
@@ -109,19 +164,7 @@ Emitted when a transaction is removed from mempool.
 
 ### Payload example
 
-```json
-{
-  "raw": "",
-  "id": "fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08",
-  "gasLimit": 5000000000,
-  "gasPrice": 1,
-  "callData": {
-    "contractId": "",
-    "fnName": "",
-    "data": ""
-  }
-}
-```
+N/A
 
 ## `on/transactions/executed`
 
@@ -139,23 +182,76 @@ Emitted when a transaction is executed (included in a block)
 
 ```json
 {
-  "tx": {
-    "raw": "",
-    "id": "fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08",
-    "gasLimit": 5000000000,
-    "gasPrice": 1,
-    "callData": {
-      "contractId": "efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da",
-      "fnName": "foo",
-      "data": ""
+    "err": "optional_error",
+    "gasSpent": 300000,
+    "blockHash": "5652abab22a71939a2d0a485411a5be1abc4e39e6d6494031774ffd4c35d8d5d",
+    "blockHeight": 10000,
+    "blockTimestamp": 1231234414,
+    "tx": {
+        "skeleton": {
+            "root": "5652abab22a71939a2d0a485411a5be1abc4e39e6d6494031774ffd4c35d8d5d",
+            "nullifiers": [
+                "c735c883379886aec04e2a769c72e57c89dc42a93dbd2b312e353784ab973456"
+            ],
+            "max_fee": 1000000000,
+            "deposit": 30000,
+            "outputs": [
+                {
+                    "encrypted_data": [
+                        "c934c6feb4eced632dbd3e9f97d529e530a84491a1b2b6d619b371c0dab46a52",
+                        "a5ffce0dbf8fdbd7c06dcc446a2cd3c4806c596b2731cbdd74d4cbaaeaacc56a",
+                        "14372a88ac77f9cae521438f0baf1711f010d26a03e0b9b8797b7e1db6667d3a"
+                    ],
+                    "nonce": "dfa1a6083501ac99de9ae784e8734541c417ceb396516a96e0ab38d23cd8b838",
+                    "note_type": 1,
+                    "stealth_address": "RF2rhjf8Viv1Cn7rmhvdkYQJb9byMsuF1uuoa2rfTHfnUUPj9xxVdcg9ryLsDBNrP27U2SHk7wwT2qU1xqYcuqN",
+                    "value_commitment": [
+                        "c0b9fa836966b9ee6b6600b1067383a491bbe0742a9c2029bff2a8b89dd3703a",
+                        "94a38fa38123ed9e639f7efcdba92e9699edfb8fdc068f16a257a76ad452a605"
+                    ],
+                    "sender": {
+                        "encrypted": [
+                            [
+                                "0dc13357d8821a5ce9893586aedadfff8b6338495ed9c2029602be507c0c4411",
+                                "c2830b9c9f3580b44a6c085dd13ed2b096e9b3685efe17ec57e780df904d6334"
+                            ],
+                            [
+                                "0dc13357d8821a5ce9893586aedadfff8b6338495ed9c2029602be507c0c4411",
+                                "c2830b9c9f3580b44a6c085dd13ed2b096e9b3685efe17ec57e780df904d6334"
+                            ]
+                        ]
+                    }
+                },
+                {
+                    "encrypted_data": [
+                        "c934c6feb4eced632dbd3e9f97d529e530a84491a1b2b6d619b371c0dab46a52",
+                        "a5ffce0dbf8fdbd7c06dcc446a2cd3c4806c596b2731cbdd74d4cbaaeaacc56a",
+                        "14372a88ac77f9cae521438f0baf1711f010d26a03e0b9b8797b7e1db6667d3a"
+                    ],
+                    "nonce": "dfa1a6083501ac99de9ae784e8734541c417ceb396516a96e0ab38d23cd8b838",
+                    "note_type": 1,
+                    "stealth_address": "RF2rhjf8Viv1Cn7rmhvdkYQJb9byMsuF1uuoa2rfTHfnUUPj9xxVdcg9ryLsDBNrP27U2SHk7wwT2qU1xqYcuqN",
+                    "value_commitment": [
+                        "c0b9fa836966b9ee6b6600b1067383a491bbe0742a9c2029bff2a8b89dd3703a",
+                        "94a38fa38123ed9e639f7efcdba92e9699edfb8fdc068f16a257a76ad452a605"
+                    ],
+                    "sender": {
+                        "contract": "3MUw6nf27LcoFhR5spL1Fr7KPQMYLBiwHd9fykeqCMw9SLXyofBM7GNNpuFGPPdz5zugS93SE3RtS2PT6JFrKH47"
+                    }
+                }
+            ]
+        },
+        "call": {
+            "contract_id": "02000000000000000000000",
+            "fn_name": "stake",
+            "fn_args": "...omissis byte array..."
+        },
+        "fee": {
+            "gas_limit": 500000000,
+            "gas_price": 2,
+            "stealth_address": "33YyPMbYEJmPtrdzJqPKyMHh7S84qqZeLQiWe3njrW9cAFvtXWQfpXC5nVY1WyMLnpwgZnWCWeJmHmFrDZNwBFoi"
+        },
+        "proof": "...omissis byte array..."
     }
-  },
-  "err": "",
-  "gasSpent": 1234,
-  "blockHash": "488a0419e03013a48823f017be790d01d39557478670c9a173099a06da3d739e",
-  "blockHeight": 1963,
-  "blockTimestamp": 1720792561,
-  "id": "fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08",
-  "raw": ""
 }
 ```
