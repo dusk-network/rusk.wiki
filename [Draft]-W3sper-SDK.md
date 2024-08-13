@@ -8,7 +8,7 @@ Our wallets and blockchain explorer are powered by the W3sper SDK.
 
 ## Modules
 
-Below is an overview of the available modules and their functionalities. Each feature is neatly encapsulated within its respective module, enabling developers to import only the specific components they require. This modular approach also allows for easy expansion over time, such as integrating new modules or enhancing existing ones. However, certain advanced functionalities may necessitate the combined use of multiple modules.
+Below is an overview of the available modules and their functionalities. Each feature is neatly encapsulated within its respective module, enabling developers to import only the specific components they require. This modular approach also allows for easy expansion over time, such as integrating new modules or enhancing existing ones. However, certain functionalities may necessitate the combined use of multiple modules.
 
 |                                        | Native SDK | Web SDK | Module               |
 | -------------------------------------- | ---------- | ------- | -------------------- |
