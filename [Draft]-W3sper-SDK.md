@@ -66,7 +66,7 @@ The Wallet Core is the first layer of abstraction in the SDK, built on top of th
 - Dispatching Transactions
 
 > [!NOTE]
-> The Wallet Core library incorporates a _Foreign Function Interface_ (FFI) sub-layer, enabling the library to be utilized across multiple programming languages, including JavaScript through WebAssembly.
+> The Wallet Core library incorporates a _Foreign Function Interface_ (FFI) sub-layer, enabling the library to be utilized across multiple programming languages, including JavaScript through WebAssembly. It is important to highlight that the wallet-core library is entirely stateless and comprises only pure functions.
 
 ### High-Level API
 
