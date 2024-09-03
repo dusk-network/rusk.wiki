@@ -1,6 +1,6 @@
-# W3sper SDK
+# w3sper SDK
 
-The W3sper SDK (pronounced _vesper_, inspired by _"the serene hour of dusk, just before nightfall, when the sky transitions to twilight"_) is a comprehensive toolkit of [modules]() designed to facilitate the development of applications that interact seamlessly with the Dusk Blockchain. The SDK is available in two distinct versions: the Native SDK, and the Web SDK.
+The W3sper SDK (pronounced _vesper_, inspired by _"the serene hour of dusk, just before nightfall, when the sky transitions to twilight"_, and also evocative of the word ‘whisper,’ reflecting Dusk's focus on privacy) is a comprehensive toolkit of [modules]() designed to facilitate the development of applications that interact seamlessly with the Dusk Blockchain. The SDK will be available in two distinct versions: the Native SDK, and the Web SDK.
 
 With the W3sper SDK, developers can effortlessly generate addresses and accounts, check balances, subscribe to network events and contract emissions, query blockchain data, create transactions, and much more.
 
