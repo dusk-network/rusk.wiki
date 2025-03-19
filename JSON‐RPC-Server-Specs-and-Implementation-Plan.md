@@ -261,7 +261,6 @@ Implements prover-related JSON-RPC methods as documented in the [JSON-RPC prover
 - Tracks request/response times
 - Monitors active connections
 - Records error rates and types
-- Us
 
 ## State Management 
 
