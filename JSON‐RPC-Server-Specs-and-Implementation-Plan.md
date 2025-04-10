@@ -5,13 +5,13 @@
     - [Architectural Components](#architectural-components)
     - [Component Diagram](#component-diagram)
   - [Component Responsibilities](#component-responsibilities)
-    - [Transport Layer (`jsonrpsee::server`)](#transport-layer-jsonrpseeserver)
-      - [HTTP Listener](#http-listener)
-      - [WebSocket Listener](#websocket-listener)
-    - [Service Layer (`jsonrpsee::RpcModule`)](#service-layer-jsonrpseerpcmodule)
+    - [Transport Layer (`axum`, `axum-server`, Legacy WS)](#transport-layer-axum-axum-server-legacy-ws)
+      - [HTTP Listener (`axum`, `axum-server`)](#http-listener-axum-axum-server)
+      - [WebSocket Listener (Legacy / Future `axum` Integration)](#websocket-listener-legacy--future-axum-integration)
+    - [JSON-RPC Handling Layer (`jsonrpsee`)](#json-rpc-handling-layer-jsonrpsee)
       - [RPC Method Traits (`#[rpc]`)](#rpc-method-traits-rpc)
       - [Method Implementations](#method-implementations)
-      - [Module Merging](#module-merging)
+      - [Module Merging \& Service Creation](#module-merging--service-creation)
     - [Domain Layer (Services)](#domain-layer-services)
       - [Block Service](#block-service)
       - [Transaction Service](#transaction-service)
@@ -30,17 +30,17 @@
   - [State Management (`AppState`)](#state-management-appstate)
   - [Directory Structure](#directory-structure)
   - [Module Integration Strategy](#module-integration-strategy)
-  - [jsonrpsee and Tower Integration](#jsonrpsee-and-tower-integration)
-    - [jsonrpsee Components](#jsonrpsee-components)
-    - [Tower Middleware Integration](#tower-middleware-integration)
+  - [Axum, jsonrpsee, and Tower Integration](#axum-jsonrpsee-and-tower-integration)
+    - [Core Components \& Interaction](#core-components--interaction)
+    - [Tower Middleware Integration with Axum](#tower-middleware-integration-with-axum)
     - [Context Propagation](#context-propagation)
   - [Implementation Guidelines](#implementation-guidelines)
-    - [Server Initialization](#server-initialization)
+    - [Server Initialization (`axum` based)](#server-initialization-axum-based)
     - [RPC Module Definition](#rpc-module-definition)
     - [HTTP Method Implementation Example](#http-method-implementation-example)
-    - [WebSocket Subscription Implementation Example](#websocket-subscription-implementation-example)
+    - [WebSocket Subscription Implementation Example (Conceptual for Stage 2)](#websocket-subscription-implementation-example-conceptual-for-stage-2)
     - [Application State Definition](#application-state-definition)
-  - [Initialization Sequence](#initialization-sequence)
+  - [Initialization Sequence (`axum` based)](#initialization-sequence-axum-based)
   - [Error Handling Strategy](#error-handling-strategy)
     - [Error Structure](#error-structure)
     - [Error Types](#error-types)
@@ -52,8 +52,8 @@
   - [Testing Strategy](#testing-strategy)
   - [Implementation Plan (Staged Approach)](#implementation-plan-staged-approach)
     - [Overview](#overview)
-    - [Stage 1: Core Infrastructure \& HTTP Server](#stage-1-core-infrastructure--http-server)
-    - [Stage 2: WebSocket and Subscription Implementation](#stage-2-websocket-and-subscription-implementation)
+    - [Stage 1: Core Infrastructure \& `axum` HTTP Server](#stage-1-core-infrastructure--axum-http-server)
+    - [Stage 2: WebSocket and Subscription Implementation (`axum` Integration)](#stage-2-websocket-and-subscription-implementation-axum-integration)
     - [Integration Testing Schedule](#integration-testing-schedule)
     - [Performance Testing](#performance-testing)
     - [Documentation Updates](#documentation-updates)
@@ -61,84 +61,91 @@
 
 ## Core Architecture
 
-The JSON-RPC server will be implemented as a module within the Rusk node,
-leveraging the `jsonrpsee` library to provide both HTTP and WebSocket interfaces
-for client interaction according to the [JSON-RPC 2.0 specification](https://www.jsonrpc.org/specification).
+The JSON-RPC server will be implemented as a module within the Rusk node. It utilizes `axum` as the web server framework, handling HTTP(S) connections and routing. The core JSON-RPC logic, including method definitions and dispatch, is managed by the `jsonrpsee` library, which is integrated as a `tower::Service` mounted onto the `axum` router. This architecture supports interaction according to the [JSON-RPC 2.0 specification](https://www.jsonrpc.org/specification).
+
+**Transitional Phase (Post-Stage 1, Pre-Stage 2):** During the initial deployment phase (after Stage 1), the new `axum`-based server will handle **only HTTP JSON-RPC requests**. A separate, pre-existing legacy HTTP server within Rusk will continue to handle **WebSocket connections** exclusively. This temporary coexistence allows for incremental rollout. Stage 2 will focus on integrating WebSocket handling into the `axum` server and decommissioning the legacy server.
 
 ### Architectural Components
 
 The system consists of these major conceptual layers and components:
 
-1. **Transport Layer (Handled by `jsonrpsee::server`)**
-   - Provides HTTP and WebSocket listeners.
-   - Manages connections and basic protocol handling.
-   - Integrates optional `tower` middleware (e.g., CORS, rate limiting).
+1. **Transport Layer (`axum`, `axum-server`, Legacy WS)**
+    - `axum`: Provides routing, middleware application, and request handling for HTTP.
+    - `axum-server`: Handles binding to network interfaces, serving the `axum` application, and managing TLS (via `rustls`).
+    - *Legacy WS Server (Temporary):* An existing HTTP server component handles WebSocket connections during the transition phase.*
 
-2. **RPC Dispatch Layer (Handled by `jsonrpsee::RpcModule`)**
-   - Receives validated requests from the Transport Layer.
-   - Dispatches calls to the appropriate implemented RPC method based on name and namespace.
-   - Manages subscription lifecycles via `SubscriptionSink`.
+2. **JSON-RPC Handling Layer (`jsonrpsee`)**
+    - Provides tools to define RPC methods (`#[rpc]` macros).
+    - Builds an `RpcModule` containing the defined methods.
+    - Converts the `RpcModule` into a `tower::Service` (`RpcService`) suitable for integration with `axum`.
+    - Handles JSON-RPC request parsing, method dispatch within the service, and response/error formatting according to the spec.
+    - Manages subscription lifecycles via `SubscriptionSink` (relevant for Stage 2).
 
 3. **Service Implementation Layer (`rusk::jsonrpc::service`)**
-   - **Our Code:** Contains implementations of the RPC method traits defined using `#[rpc(...)]`.
-   - Holds the core business logic for each RPC method.
-   - Interacts with the Infrastructure Layer via `AppState`.
-   - Includes specific service modules (Block, Transaction, Contract, Network, Prover, Subscription).
+    - **Our Code:** Contains implementations of the RPC method traits defined using `#[rpc(...)]`.
+    - Holds the core business logic for each RPC method.
+    - Interacts with the Infrastructure Layer via `AppState`.
+    - Includes specific service modules (Block, Transaction, Contract, Network, Prover, Subscription).
 
 4. **Infrastructure Layer (`rusk::jsonrpc::infrastructure`)**
-   - **Our Code:** Provides shared, supporting components accessible via `AppState`.
-   - Includes:
-     - `AppState`: Central state management.
-     - `DatabaseAdapter`: Interface to blockchain data.
-     - `SubscriptionManager`: Manages event subscriptions.
-     - `ManualRateLimiters`: Fine-grained rate limiting logic.
-     - `MetricsCollector`: Metrics setup.
-     - `Configuration`: `JsonRpcConfig` access.
-     - `Error Handling`: Infrastructure-specific error types.
+    - **Our Code:** Provides shared, supporting components accessible via `AppState`.
+    - Includes:
+        - `AppState`: Central state management.
+        - `DatabaseAdapter`: Interface to blockchain data.
+        - `SubscriptionManager`: Manages event subscriptions (primary use in Stage 2).
+        - `ManualRateLimiters`: Fine-grained rate limiting logic.
+        - `MetricsCollector`: Metrics setup.
+        - `Configuration`: `JsonRpcConfig` access.
+        - `Error Handling`: Infrastructure-specific error types.
 
 5. **Configuration (`rusk::jsonrpc::config`)**
-   - **Our Code:** Defines `JsonRpcConfig` and handles loading/validation.
+    - **Our Code:** Defines `JsonRpcConfig` and handles loading/validation.
 
 6. **Error Handling (`rusk::jsonrpc::error`)**
-   - **Our Code:** Defines the top-level `Error` enum and conversion to `ErrorObjectOwned`.
+    - **Our Code:** Defines the top-level `Error` enum and conversion to `ErrorObjectOwned`.
 
 7. **Data Models (`rusk::jsonrpc::model`)**
-   - **Our Code:** Defines request/response structures for serialization.
+    - **Our Code:** Defines request/response structures for serialization.
 
-*Note: Layers 1 and 2 are primarily provided by the external `jsonrpsee` library, while layers 3-7 represent the code implemented within the `rusk::jsonrpc` module, corresponding to the Directory Structure.*
+*Note: Layer 1 is provided by `axum` and `axum-server` (plus the temporary legacy WS server). Layer 2 leverages `jsonrpsee` to provide a service. Layers 3-7 represent the code implemented within the `rusk::jsonrpc` module.*
 
 ### Component Diagram
 
 ```text
-┌───────────────────────────────────────────────────────────────────┐
-│                        CLIENT APPLICATIONS                        │
-└───────────────────────────────────────────────────────────────────┘
-                ▲                               ▲
-                │ HTTP                          │ WebSocket
-                │                               │
+                                       CLIENT APPLICATIONS
+                                      ▲                   ▲
+                                      │ HTTP              │ WebSocket
+                                      │ (via axum)        │ (via Legacy Server - Stage 1)
+                                      │                   │ (via axum - Stage 2)
+                          ┌───────────┴───────────┐   ┌───┴───────────────────────┐
+                          │    axum / axum-server │   │  Legacy WebSocket Server  │
+                          │ (Transport Layer)     │   │ (Handles WS - Stage 1)    │
+                          │ ┌───────────────────┐ │   └───────────┬───────────────┘
+                          │ │ HTTP(S) Listener  │ │               │
+                          │ │ (TLS via rustls)  │ │               │
+                          │ └─────────┬─────────┘ │               │
+                          │           │           │               │
+                          │  Axum Router & Tower  │               │
+                          │  Middleware (CORS,    │               │
+                          │  Governor, Trace etc) │               │
+                          │           │           │               │
+                          │           ▼           │               │
+                          │  Route: /rpc          │               │
+                          │ ┌───────────────────┐ │               │
+                          │ │ jsonrpsee Service │ │               │
+                          │ │ (Tower Service)   │ │               │
+                          │ └─────────┬─────────┘ │               │
+                          └───────────│───────────┘               │
+                                      │                           │
+                                      ▼                           │
 ┌~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~┐
-│                 Handled by jsonrpsee::server                      │
+│               JSON-RPC HANDLING LAYER (`jsonrpsee`)               │
 │┌─────────────────────────────────────────────────────────────────┐│
-││                  jsonrpsee SERVER (Transport Layer)             ││
-││    ┌─────────────────────┐     ┌──────────────────────────────┐ ││
-││    │    HTTP Listener    │     │    WebSocket Listener        │ ││
-││    └──────────┬──────────┘     └─────────────┬────────────────┘ ││
-││               │                              │                  ││
-││               │ Tower Middleware (Optional)  │ Tower Middleware ││
-││               │ (e.g., Governor, CORS)       │ (Optional, e.g.  ││
-││               │                              │ WS Connect Logic)││
-││───────────────└───────────────┬──────────────┴──────────────────┘│
-└ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~│~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ┘
-                                 │
-                                 ▼
-┌~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~┐
-│                 Handled by jsonrpsee::RpcModule                   │
-│┌─────────────────────────────────────────────────────────────────┐│
-││                 jsonrpsee RPC MODULE (Dispatch Layer)           ││
+││                 jsonrpsee RPC MODULE (Internal)                 ││
 ││ ┌─────────────────┐ ┌───────────────┐...┌─────────────┐         ││
 ││ │ Trait `FooRpc`  │ │ Trait `BarRpc`│   │ Trait `Sub` │         ││
 ││ └───────┬─────────┘ └───────┬───────┘   └──────┬──────┘         ││
-││         │                   │                  │                ││
+││         │                   │                  │ (Stage 2)      ││
 ││         └───────── Method Dispatching ─────────┘                ││
 │└─────────────────────────────────────────────────────────────────┘│
 └~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~│~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~┘
@@ -150,7 +157,7 @@ The system consists of these major conceptual layers and components:
 │ ┌─────────────────┐ ┌──────────────┐ ... ┌──────────────────────┐ │
 │ │ `FooRpcImpl`    │ │ `BarRpcImpl` │     │ `SubscriptionRpcImpl`│ │
 │ └───────┬─────────┘ └───────┬──────┘     └──────────┬───────────┘ │
-│         │                   │                       │             │
+│         │                   │                       │ (Stage 2)   │
 │         └────────── Accesses AppState ──────────────┘             │
 └───────────────────────────────────────────────────────────────────┘
                                 │
@@ -161,7 +168,7 @@ The system consists of these major conceptual layers and components:
 │     `.error`, `.model`)                                           │
 ├─────────────────┬──────────────┬────────────────┬─────────────────┤
 │ `AppState`      │ DB Adapter   │ Sub Manager    │ Rate Limiter/   │
-│ (State Manager) │              │                │ Metrics         │
+│ (State Manager) │              │ (Stage 2)      │ Metrics         │
 └─────────────────┴──────────────┴────────────────┴─────────────────┘
                                  │
                                  ▼
@@ -173,53 +180,50 @@ The system consists of these major conceptual layers and components:
 
 ## Component Responsibilities
 
-### Transport Layer (`jsonrpsee::server`)
+### Transport Layer (`axum`, `axum-server`, Legacy WS)
 
-Managed by `jsonrpsee::server::ServerBuilder` and the resulting `jsonrpsee::server::Server`.
+Managed by `axum` for routing/handling, `axum-server` for binding/serving, and the legacy server for WS (temporarily).
 
-#### HTTP Listener
+#### HTTP Listener (`axum`, `axum-server`)
 
-- Binds to a specified network address and port for HTTP traffic.
-- Handles incoming HTTP connections.
-- Decodes HTTP requests into potential JSON-RPC calls.
-- Can be configured with TLS.
-- Can integrate `tower::Layer` middleware (e.g., CORS, Rate Limiting) via `ServerBuilder::http_middleware`.
-- Passes valid JSON-RPC requests to the `RpcModule`.
+- Uses `axum-server` to bind to a specified network address and port for HTTP/HTTPS traffic.
+- `axum-server` handles TLS termination using `rustls` based on configuration.
+- `axum::Router` defines routes (e.g., `/health`, `/rpc`).
+- Tower middleware (CORS, Rate Limiting, Tracing etc.) is applied to the `axum::Router` using `.layer()`.
+- Requests for the `/rpc` route are forwarded to the `jsonrpsee` `tower::Service`.
 
-#### WebSocket Listener
+#### WebSocket Listener (Legacy / Future `axum` Integration)
 
-- Binds to a specified network address and port for WebSocket traffic.
-- Handles the WebSocket upgrade handshake.
-- Manages the lifecycle of individual WebSocket connections.
-- Can be configured with TLS.
-- Handles JSON-RPC requests received over WebSocket.
-- Manages subscription requests (`subscribe` methods) and notifications.
-- Can integrate connection-level logic (e.g., rate limiting on connection) via validators (`ServerBuilder::ws_rpc_connect_validator`).
+- **Stage 1:** Handled entirely by a separate, pre-existing legacy HTTP server component within Rusk. This server listens on its configured address and manages WebSocket connections independently.
+- **Stage 2:** WebSocket handling will be integrated into the `axum` server. This will likely involve:
+  - Using `axum::extract::ws::WebSocketUpgrade` extractor on a specific route (e.g., `/ws`).
+  - Handing off the upgraded WebSocket connection to a `jsonrpsee`-based handler or service capable of managing the JSON-RPC protocol and subscriptions over WebSocket.
+  - Decommissioning the legacy WebSocket server.
 
-### Service Layer (`jsonrpsee::RpcModule`)
+### JSON-RPC Handling Layer (`jsonrpsee`)
 
-Represents the collection of available JSON-RPC methods.
+Provides the core JSON-RPC processing logic as a `tower::Service` hosted within `axum`.
 
 #### RPC Method Traits (`#[rpc]`)
 
-- Define the available methods using `jsonrpsee`'s `#[rpc(server, client, subscription)]` procedural macros on traits.
+- Define the available methods using `jsonrpsee`\'s `#[rpc(server, client, subscription)]` procedural macros on traits.
 - Specify method names, parameters, and return types (`Result<T, ErrorObjectOwned>`).
-- Use `#[method(name = "...")]` for specific method naming.
-- Use `#[subscription(name = "...", item = T)]` for subscription methods, defining the notification type `T`.
-- Use `#[unsubscribe(name = "...")]` for unsubscribe methods.
+- Use `#[method(name = \"...\")]` for specific method naming.
+- Use `#[subscription(name = \"...\", item = T)]` for subscription methods (Stage 2), defining the notification type `T`.
+- Use `#[unsubscribe(name = \"...\")]` for unsubscribe methods (Stage 2).
 
 #### Method Implementations
 
 - Concrete structs implement the RPC traits.
-- Implementations receive `&self` (and potentially context via `#[method(context = C)]` or `#[subscription(context = C)]`) allowing access to `AppState`.
-- Contain the core logic for handling requests, interacting with domain/infrastructure layers.
-- For subscriptions, implementations interact with the `SubscriptionSink` to manage the subscription lifecycle and potentially send initial responses.
+- Implementations receive `&self` (potentially with `AppState` context injected if configured).
+- Contain the core logic for handling requests, interacting with domain/infrastructure layers via `AppState`.
+- For subscriptions (Stage 2), implementations interact with the `SubscriptionSink`.
 
-#### Module Merging
+#### Module Merging \& Service Creation
 
 - Individual RPC trait implementations (e.g., `BlockRpcImpl`, `SubscriptionRpcImpl`) are converted into `RpcModule` instances.
 - These modules are combined into a single, unified `RpcModule` using `RpcModule::merge()`.
-- The final merged module is registered with the `jsonrpsee::server::Server`.
+- The final merged module is converted into a `tower::Service` (e.g., `RpcService`) using methods like `RpcModule::into_rpc`. This service is then mounted onto the `axum` router.
 
 ### Domain Layer (Services)
 
@@ -252,6 +256,7 @@ Implements prover-related JSON-RPC methods as documented in the
 
 #### Subscription Service
 
+(Relevant primarily for Stage 2)
 Implements subscription-related JSON-RPC methods (defined via `#[rpc(subscription)]`) as documented in the
 [JSON-RPC subscription methods documentation](https://github.com/dusk-network/rusk/wiki/%5BDraft%5D-JSON%E2%80%90RPC-Websocket-API-subscription-methods). Interacts heavily with the `Event Subscription Manager`.
 
@@ -280,13 +285,11 @@ Provides supporting components accessible typically via the `AppState`.
 - Pushes relevant event notifications to clients via their `SubscriptionSink`.
 - Manages subscription limits and statistics.
 
-#### Rate Limiter (Manual & Middleware)
+#### Rate Limiter (Manual \& Middleware)
 
-- **Middleware:** `tower-governor` layer integrated via `ServerBuilder::http_middleware` for overall HTTP request rate limiting based on IP.
-- **Manual:** Custom `ManualRateLimiters` struct in `AppState` for fine-grained limiting:
-  - Per-method limits checked within RPC method implementations.
-  - Per-client WebSocket connection limits checked during connection validation.
-  - Per-client, per-topic event delivery limits checked by the `SubscriptionManager` before sending notifications.
+- **Middleware:** Applied to the `axum::Router` using `tower-governor` via `.layer()`. Limits overall HTTP requests based on IP or other criteria.
+- **Manual:** Custom `ManualRateLimiters` struct in `AppState` for fine-grained limiting checked within RPC method implementations.
+- **WebSocket Limits (Stage 2):** Connection and event delivery limits will need to be integrated into the `axum`-based WebSocket handling and the `SubscriptionManager`.
 
 #### Metrics Collector
 
@@ -317,7 +320,7 @@ access to components like the database adapter, configuration, and subscription 
 Components within `AppState`:
 
 1. `config: Arc<JsonRpcConfig>`
-2. `db_adapter: Arc<dyn DatabaseAdapter>`
+2. `db_adapter: Arc<dyn DatabaseAdapter + Send + Sync>`
 3. `subscription_manager: Arc<RwLock<SubscriptionManager>>` (or chosen implementation)
 4. `metrics_collector: Arc<MetricsCollector>` (or mechanism to use global recorder)
 5. `manual_rate_limiters: Arc<ManualRateLimiters>`
@@ -332,15 +335,16 @@ jsonrpc/
 ├── mod.rs                 # Module entry point/exports
 ├── config.rs              # JSON-RPC specific configuration (`JsonRpcConfig`, builders, loading)
 ├── error.rs               # Root error types and handling (`Error`, `into_error_object`)
+├── server.rs              # Server setup (`run_server`, `setup_router`, `load_tls_config`)
 ├── service/               # Business logic for RPC methods (delegates to infrastructure)
-│   ├── mod.rs
+│   ├── mod.rs             # Exports services, defines `build_rpc_module`, `build_rpc_service`
 │   ├── error.rs           # Domain/business logic error types (`ServiceError`)
-│   ├── block.rs           # Block-related RPC logic
-│   ├── transaction.rs     # Transaction-related RPC logic
+│   ├── block.rs           # Block-related RPC logic (`BlockRpc` trait, `BlockRpcImpl`)
+│   ├── transaction.rs     # Transaction-related RPC logic (`TransactionRpc` trait, `TransactionRpcImpl`)
 │   ├── contract.rs        # Contract-related RPC logic
 │   ├── network.rs         # Network-related RPC logic
 │   ├── prover.rs          # Prover-related RPC logic
-│   └── subscription.rs    # Subscription RPC method implementations
+│   └── subscription.rs    # Subscription RPC method implementations (`SubscriptionRpc` trait, `SubscriptionRpcImpl`)
 ├── model/                 # Data structures for request/response serialization
 │   ├── mod.rs
 │   ├── block.rs           # Block-related data structures
@@ -361,7 +365,7 @@ jsonrpc/
         ├── mod.rs
         ├── error.rs       # Subscription-specific errors (`SubscriptionError`)
         ├── types.rs       # Core subscription types (`Topic`, `SubscriptionId`, Params)
-        ├── manager.rs     # Core subscription manager logic
+        ├── manager.rs     # Core subscription manager logic (`SubscriptionManager`)
         └── filters/       # Event filtering logic for subscriptions
             ├── mod.rs
             ├── filter.rs           # Base `Filter` trait
@@ -375,149 +379,304 @@ jsonrpc/
 
 The JSON-RPC module (`rusk::jsonrpc`) integrates with the broader Rusk node primarily through:
 
-1. **Initialization:** A setup function (e.g., `rusk::jsonrpc::server::start_server`) takes necessary node components (like the database backend handle, the node's event broadcast receiver) and the `JsonRpcConfig` to initialize `AppState` and start the `jsonrpsee` server.
-2. **Database Interaction:** The `RuskDbAdapter` within `AppState` uses the node's database backend handle.
-3. **Event Consumption:** The `SubscriptionManager` (Variant A or B) takes a `Receiver` end of a `tokio::sync::broadcast` channel created and populated by the node's event producers (e.g., `ChainEventStreamer`).
+1. **Initialization:** A setup function (e.g., `rusk::jsonrpc::server::run_server`) takes necessary node components (like the database backend handle, the node\'s event broadcast receiver for Stage 2) and the `JsonRpcConfig` to initialize `AppState`. This function then sets up the `axum` router, creates the `jsonrpsee` service using the `AppState`, mounts the service on the router, and starts the `axum-server`.
+2. **Database Interaction:** The `RuskDbAdapter` within `AppState` uses the node\'s database backend handle.
+3. **Event Consumption (Stage 2):** The `SubscriptionManager` will take a `Receiver` end of a `tokio::sync::broadcast` channel created and populated by the node\'s event producers.
+4. **Coexistence (Temporary):** The `RuskNodeBuilder` continues to initialize and run the legacy HTTP server alongside spawning the task for the new `axum`-based JSON-RPC server during the transition phase.
 
 ```rust
-// Example structure (simplified)
+// Example structure (simplified, focusing on axum setup)
 
 pub mod jsonrpc {
-    // ... all submodules ...
+    // Assuming server.rs contains run_server, setup_router, load_tls_config
+    pub mod server;
+    pub mod config;
+    pub mod error;
+    pub mod infrastructure;
+    pub mod model;
+    pub mod service;
 
-    pub async fn run_server(
-        config: config::JsonRpcConfig,
-        db_backend: Arc<tokio::sync::RwLock<node::database::rocksdb::Backend>>,
-        event_receiver: tokio::sync::broadcast::Receiver<events::NodeBroadcastEvent>, // Or RelocatedRuesEvent
-    ) -> Result<(), anyhow::Error> {
-        // 1. Initialize Metrics
-        let metrics_handle = infrastructure::metrics::init_metrics_recorder()?;
+    // Re-export the main run function
+    pub use server::run_server;
+}
 
-        // 2. Initialize DB Adapter
-        let db_adapter = Arc::new(infrastructure::db::RuskDbAdapter::new(db_backend));
+// In RuskNodeBuilder::build_and_run (conceptual)
+async fn build_and_run(self, /* ... other builder args ... */) -> Result<Node, NodeError> {
+    // ... Load node config, initialize DB backend ...
+    let db_backend = Arc::new(rocksdb::Backend::create_or_open(&self.db_path)?);
 
-        // 3. Initialize Subscription Manager (passing event_receiver)
-        let subscription_manager = Arc::new(tokio::sync::RwLock::new(
-            infrastructure::subscription::SubscriptionManager::new(event_receiver, /* other deps */)
-        ));
+    // Load JSON-RPC Config
+    let jsonrpc_config = match JsonRpcConfig::load(&self.jsonrpc_config_path) {
+        Ok(cfg) => {
+            info!("JSON-RPC config loaded successfully.");
+            Some(Arc::new(cfg))
+        }
+        Err(e) => {
+            warn!("Failed to load JSON-RPC config: {}. Server will not start.", e);
+            None
+        }
+    };
 
-        // 4. Initialize Manual Rate Limiters
-        let manual_rate_limiters = Arc::new(
-            infrastructure::manual_limiter::ManualRateLimiters::new(config.rate_limit.clone())?
-        );
+    let node_event_bus = /* ... get the node's event broadcast channel sender ... */; // Needed for Stage 2
 
-        // 5. Create AppState
-        let state = infrastructure::state::AppState::new(
-            Arc::new(config),
-            db_adapter,
-            subscription_manager,
-            // Pass metrics handle or configure global usage
-            Arc::new(infrastructure::metrics::MetricsCollector::new(metrics_handle)),
-            manual_rate_limiters,
-        );
+    // Conditionally initialize and spawn JSON-RPC server
+    if let Some(config) = jsonrpc_config {
+        if config.enabled {
+            // Create DB Adapter
+            let db_adapter = Arc::new(RuskDbAdapter::new(db_backend.clone()));
 
-        // 6. Build RPC Module
-        let rpc_module = service::build_rpc_module(state.clone());
+            // Initialize other AppState components (Metrics, Rate Limiters)
+            let metrics_collector = Arc::new(MetricsCollector::new()); // Placeholder
+            let manual_rate_limiters = Arc::new(ManualRateLimiters::from_config(&config.rate_limit));
 
-        // 7. Build jsonrpsee Server
-        let server = server::setup_server(state, rpc_module).await?;
+            // Initialize Subscription Manager (Stage 2)
+            let subscription_manager = {
+                // let event_receiver = node_event_bus.subscribe(); // Subscribe to node events
+                // Arc::new(RwLock::new(SubscriptionManager::new(event_receiver)))
+                Arc::new(RwLock::new(SubscriptionManager::new())) // Stage 1 - dummy/empty manager
+            };
 
-        // 8. Start server & handle shutdown
-        server.start().await?;
-        // ... handle shutdown signal ...
-        server.stop().await;
 
-        Ok(())
+            // Create AppState
+            let app_state = Arc::new(AppState::new(
+                config.clone(),
+                db_adapter,
+                subscription_manager,
+                metrics_collector,
+                manual_rate_limiters,
+            ));
+
+            // Spawn the new JSON-RPC server task
+            info!("Spawning JSON-RPC server task...");
+            tokio::spawn(async move {
+                if let Err(e) = rusk::jsonrpc::run_server(app_state).await {
+                    error!("JSON-RPC server failed: {}", e);
+                }
+            });
+        } else {
+            info!("JSON-RPC server is disabled in the configuration.");
+        }
     }
+
+    // Initialize and run the legacy WebSocket server (Stage 1 coexistence)
+    if let Some(legacy_http_config) = self.legacy_http_config {
+        // TODO: This legacy server handles WS in Stage 1. Remove in Stage 2.
+        info!("Initializing legacy WebSocket server (temporary)...");
+        // let legacy_ws_server = LegacyHttpServer::bind(&legacy_http_config.address).await?;
+        // tokio::spawn(legacy_ws_server.run());
+    }
+
+    // ... rest of the node build and run process ...
+    // Ok(Node { /* ... */ })
+    unimplemented!() // Placeholder for Node construction
 }
 ```
 
-## jsonrpsee and Tower Integration
+## Axum, jsonrpsee, and Tower Integration
 
-The server leverages `jsonrpsee` for core JSON-RPC handling and can integrate `tower` middleware for common cross-cutting concerns.
-
-### jsonrpsee Components
-
-1. **`ServerBuilder`:** Configures HTTP/WebSocket listeners, ports, TLS, connection limits, message sizes, and middleware.
-2. **`Server`:** The running server instance.
-3. **`RpcModule`:** Collection of registered RPC methods and subscriptions.
-4. **`#[rpc]` Macros:** Define RPC interfaces on traits.
-5. **`SubscriptionSink`:** Handle for managing a single client subscription.
-6. **`ErrorObjectOwned`:** Standard JSON-RPC error structure used in results.
-
-### Tower Middleware Integration
-
-`jsonrpsee` allows integration of `tower::Layer` middleware primarily for the HTTP transport:
-
-- **HTTP Middleware:** Apply layers like `CorsLayer`, `TraceLayer`, `TimeoutLayer`, `tower_governor::GovernorLayer` using `ServerBuilder::http_middleware`.
-- **WebSocket Middleware:** WebSocket connections are handled differently. Middleware applying to the *entire connection lifecycle* isn't typically done via standard Tower layers applied to the server builder. Instead:
-  - **Connection Validation:** Use hooks like `ServerBuilder::ws_rpc_connect_validator` for checks (e.g., rate limiting, authentication) *before* the RPC module is invoked for the connection.
-  - **Per-Message Logic:** Complex per-message processing would likely need to be built into the RPC method implementations or potentially via custom `RpcModule` extensions if `jsonrpsee` supports them.
-
-Common Middleware Used:
-
-1. **Rate Limiting (HTTP):** `tower_governor::GovernorLayer` applied via `http_middleware`.
-2. **Logging:** `tower_http::trace::TraceLayer` applied via `http_middleware`.
-3. **Timeout (HTTP):** `tower_http::timeout::TimeoutLayer` applied via `http_middleware`.
-4. **CORS (HTTP):** `tower_http::cors::CorsLayer` applied via `http_middleware`.
-
-### Context Propagation
-
-- `AppState` (or parts of it) can be made available to RPC method implementations using `jsonrpsee`'s context features (`#[method(context = C)]`, `#[subscription(context = C)]`).
-- The `AppState` itself needs to be passed when building the server/module.
-
-## Implementation Guidelines
-
-### Server Initialization
+The server leverages `axum` for web serving and routing, `jsonrpsee` for JSON-RPC protocol handling (as a service), and `tower` middleware applied via `axum`.
 
 ```rust
-// In server.rs or initialization logic
-use jsonrpsee::server::{ServerBuilder, ServerHandle};
-use jsonrpsee::RpcModule;
-use std::net::SocketAddr;
-use tower_http::cors::{Any, CorsLayer};
+// In RuskNodeBuilder::build_and_run
+// ... (load config, create db, create other AppState components) ...
+let app_state = Arc::new(AppState::new(...));
+
+// Spawn the new server task
+tokio::spawn(async move {
+    if let Err(e) = jsonrpc::run_server(app_state).await {
+        error!("JSON-RPC server failed: {}", e);
+    }
+});
+
+// ... keep the existing legacy http server setup block for WS (Stage 1) ...
+// if let Some(http) = self.http {
+//    // TODO: This legacy server handles WS in Stage 1. Remove in Stage 2.
+//    _ws_server = Some(HttpServer::bind(...).await?);
+// }
+```
+
+### Core Components \& Interaction
+
+1. **`axum::Router`:** Defines URL paths and associates them with handlers or services. Handles middleware application via `.layer()`.
+2. **`axum-server`:** Binds to the network socket, handles TLS via `rustls`, and serves the `axum` application.
+3. **`jsonrpsee::RpcModule`:** Defines the JSON-RPC methods and subscriptions.
+4. **`jsonrpsee::server::RpcService` (or similar):** The `RpcModule` converted into a `tower::Service`. This service is mounted onto the `axum` router (e.g., at `/rpc`). `axum` forwards requests matching the route to this service.
+5. **`tower::ServiceBuilder`:** Used within `axum` via `.layer()` to apply middleware to routes or the entire router.
+
+### Tower Middleware Integration with Axum
+
+Middleware is applied directly to the `axum::Router`, not configured within `jsonrpsee`:
+
+```rust
+use axum::{routing::get, Router};
+use tower::ServiceBuilder;
+use tower_http::{cors::{Any, CorsLayer}, trace::TraceLayer};
+use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer, key_extractor::PeerIpKeyExtractor};
 // ... other imports
 
-async fn setup_server(
-    state: AppState,
-    module: RpcModule<AppState>,
-) -> Result<(ServerHandle, SocketAddr), anyhow::Error> {
-    let cors = CorsLayer::new()
-        .allow_methods([Method::POST])
-        .allow_origin(Any) // Configure appropriately
-        .allow_headers([CONTENT_TYPE]);
+async fn setup_router(
+    app_state: Arc<AppState>, // If needed for state in middleware/other routes
+    rpc_service: RpcService, // The jsonrpsee service
+) -> Router {
 
-    // Example: Add tower-governor middleware
+    // Example: CORS Layer
+    let cors_layer = CorsLayer::new()
+        .allow_methods([Method::POST, Method::GET]) // Adjust methods as needed
+        .allow_origin(Any) // Configure origin policy
+        .allow_headers([CONTENT_TYPE]); // Adjust headers
+
+    // Example: Governor Rate Limiting Layer
+    // Note: Using PeerIpKeyExtractor requires ConnectInfo<SocketAddr>
     let governor_config = Box::new(
-        tower_governor::governor::GovernorConfigBuilder::default()
-            .per_second(10)
-            .burst_size(30)
-            .key_extractor(tower_governor::key_extractor::PeerIpKeyExtractor)
+        GovernorConfigBuilder::default()
+            .per_second(config_from_appstate.rate_limit.default_limit.requests_per_second()) // Use config
+            .burst_size(config_from_appstate.rate_limit.default_limit.burst_size()) // Use config
+            .key_extractor(PeerIpKeyExtractor)
             .finish()
             .unwrap(),
     );
+    let governor_layer = GovernorLayer { config: governor_config };
 
-    let http_middleware = tower::ServiceBuilder::new()
-        .layer(tower_http::trace::TraceLayer::new_for_http())
-        .layer(cors)
-        .layer(tower_governor::GovernorLayer { config: governor_config }); // Apply governor
+    // Example: Trace Layer
+    let trace_layer = TraceLayer::new_for_http();
 
-    let builder = ServerBuilder::new()
-        .http_only() // Start with HTTP only for Stage 1
-        // .ws_only() // Or enable WS for Stage 2
-        // .enable_ws_ping() // Configure WS features if needed
-        .http_middleware(http_middleware); // Apply middleware
+    // Build middleware stack
+    let middleware = ServiceBuilder::new()
+        .layer(trace_layer)
+        .layer(cors_layer);
+        // .layer(governor_layer);
 
-    // For Stage 2, add WS listener configuration:
-    // let builder = builder.ws_rpc_connect_validator(...);
+    Router::new()
+        .route("/health", get(|| async { "OK" })) // Example health check
+        .route("/rpc", axum::routing::any_service(rpc_service)) // Mount jsonrpsee service
+        .with_state(app_state) // Make AppState available to Axum handlers/extractors
+        .layer(middleware) // Apply middleware stack to all routes
+        // Or apply middleware selectively: .route("/rpc", post_service(rpc_service).layer(governor_layer))
+}
+```
 
-    let server = builder.build(state.config().http().bind_address()).await?;
-    // For Stage 2, also bind WebSocket: `server.start_ws(ws_bind_addr).await?`
+- **Middleware Scope:** Layers applied using `.layer(middleware)` on the `Router` apply to all routes defined *before* the `.layer()` call. Layers can also be applied per-route.
+- **Rate Limiting:** `tower-governor` is applied as an `axum` layer.
+- **WebSocket Middleware (Stage 2):** Middleware specific to WebSocket connections will need careful application, potentially within the WebSocket upgrade handler or custom layers interacting with `axum::extract::ws`.
 
-    let addr = server.local_addr()?;
-    let handle = server.start(module)?;
+### Context Propagation
 
-    Ok((handle, addr))
+- `AppState` can be made available to `axum` handlers using `axum::extract::State`.
+- To make `AppState` available *within* the `jsonrpsee` RPC method implementations, `jsonrpsee` needs to be configured to expect and extract this context when the `RpcModule` / `RpcService` is created. The exact mechanism depends on how `jsonrpsee` is integrated as a service, but typically involves passing the state during service construction.
+
+## Implementation Guidelines
+
+### Server Initialization (`axum` based)
+
+```rust
+// In jsonrpc::server (or initialization logic)
+use axum::{routing::get, Router, extract::ConnectInfo};
+use http::{header::CONTENT_TYPE, Method};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
+use tower::ServiceBuilder;
+use tower_http::{cors::{Any, CorsLayer}, trace::TraceLayer};
+use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer, key_extractor::PeerIpKeyExtractor};
+use tracing::{error, info};
+use crate::jsonrpc::{
+    config::{HttpServerConfig, JsonRpcConfig},
+    infrastructure::state::AppState,
+    service::{self, RpcService},
+};
+
+// Helper to load TLS configuration for axum-server
+async fn load_tls_config(
+    http_config: &HttpServerConfig,
+) -> Result<Option<axum_server::tls_rustls::RustlsConfig>, anyhow::Error> {
+    if let (Some(cert_path), Some(key_path)) = (&http_config.cert, &http_config.key) {
+        info!("Loading TLS config from cert: {}, key: {}", cert_path.display(), key_path.display());
+        let config = axum_server::tls_rustls::RustlsConfig::from_pem_file(cert_path, key_path)
+            .await
+            .map_err(|e| {
+                error!("Failed to load TLS certificates: {}", e);
+                anyhow::anyhow!("TLS configuration error: {}", e)
+             })?;
+        Ok(Some(config))
+    } else {
+        info!("TLS not configured.");
+        Ok(None)
+    }
+}
+
+// Helper to setup Axum router (merged with previous example)
+async fn setup_router(
+    app_state: Arc<AppState>,
+    rpc_service: RpcService,
+) -> Router {
+    let config = app_state.config();
+
+    // CORS Layer
+    let cors_layer = CorsLayer::new()
+        .allow_methods([Method::POST, Method::GET])
+        .allow_origin(Any) // TODO: Configure origins
+        .allow_headers([CONTENT_TYPE]);
+
+    // Governor Rate Limiting Layer
+    let governor_conf = Box::new(
+        GovernorConfigBuilder::default()
+            .per_second(config.rate_limit.default_limit.requests_per_second())
+            .burst_size(config.rate_limit.default_limit.burst_size())
+            .key_extractor(PeerIpKeyExtractor)
+            .finish()
+            .unwrap(),
+    );
+    let governor_layer = GovernorLayer { config: governor_conf };
+
+    // Trace Layer
+    let trace_layer = TraceLayer::new_for_http();
+
+    let middleware = ServiceBuilder::new()
+        .layer(trace_layer)
+        .layer(cors_layer)
+        .layer(governor_layer);
+
+    Router::new()
+        .route("/health", get(|| async { "OK" }))
+        .route("/rpc", axum::routing::any_service(rpc_service))
+        .layer(middleware)
+        .with_state(app_state)
+}
+
+// Main server execution function (called by RuskNodeBuilder)
+pub async fn run_server(app_state: Arc<AppState>) -> Result<(), anyhow::Error> {
+    let config = app_state.config().clone();
+
+    // 1. Build jsonrpsee RpcModule and convert to Tower Service
+    let rpc_service = service::build_rpc_service(app_state.clone());
+
+    // 2. Setup Axum Router
+    let router = setup_router(app_state, rpc_service).await;
+
+    // 3. Load TLS Config for axum-server
+    let tls_config = load_tls_config(&config.http).await?;
+
+    // 4. Prepare for graceful shutdown
+    let shutdown_signal = async {
+        tokio::signal::ctrl_c()
+            .await
+            .expect("failed to install CTRL+C signal handler");
+        info!("Received Ctrl+C, initiating graceful shutdown...");
+    };
+
+    // 5. Bind and Serve
+    let bind_address = config.http.bind_address;
+    info!("Binding JSON-RPC server to {} (TLS: {})", bind_address, tls_config.is_some());
+
+    if let Some(tls) = tls_config {
+        axum_server::bind_rustls(bind_address, tls)
+            .serve(router.into_make_service_with_connect_info::<SocketAddr>())\n            .with_graceful_shutdown(shutdown_signal)
+            .await?;
+    } else {
+         axum_server::bind(bind_address)
+            .serve(router.into_make_service_with_connect_info::<SocketAddr>())\n            .with_graceful_shutdown(shutdown_signal)
+            .await?;
+    }
+    info!("JSON-RPC server has shut down gracefully.");
+    Ok(()))
 }
 ```
 
@@ -525,61 +684,101 @@ async fn setup_server(
 
 ```rust
 // In service/mod.rs or similar
-use jsonrpsee::{RpcModule, ErrorObjectOwned};
-use jsonrpsee::proc_macros::rpc;
-use crate::jsonrpc::infrastructure::state::AppState;
-// ... import service impls ...
+use jsonrpsee::{RpcModule, RpcServiceBuilder}; // Example builder
+use std::sync::Arc;
+use crate::jsonrpc::{
+    error::{self, Error}, // Assuming top-level Error and module
+    infrastructure::state::AppState,
+    service::{ // Assuming submodules for each service impl
+        block::{BlockRpcImpl, BlockRpcServer},
+        transaction::{TransactionRpcImpl, TransactionRpcServer},
+        contract::{ContractRpcImpl, ContractRpcServer},
+        network::{NetworkRpcImpl, NetworkRpcServer},
+        prover::{ProverRpcImpl, ProverRpcServer},
+        subscription::{SubscriptionRpcImpl, SubscriptionRpcServer}, // Stage 2
+    },
+};
 
 // Define traits for RPC methods
 #[rpc(server, namespace = "block")]
 pub trait BlockRpc {
     #[method(name = "getBlockByHeight")]
-    async fn get_block_by_height(&self, context: Context<AppState>, height: u64) -> Result<Option<serde_json::Value>, ErrorObjectOwned>;
+    async fn get_block_by_height(&self, height: u64) -> RpcResult<Option<serde_json::Value>>;
     // ... other block methods
 }
 
-#[rpc(server, subscription, namespace = "stream")]
-pub trait SubscriptionRpc {
-    #[subscription(name = "subscribeEvents", item = String)]
-    async fn subscribe_events(&self, context: Context<AppState>);
-
-    #[unsubscribe(name = "unsubscribeEvents")]
-    async fn unsubscribe_events(&self, context: Context<AppState>, subscription_id: String) -> Result<bool, ErrorObjectOwned>;
+// Example Transaction trait (add others similarly)
+#[rpc(server, namespace = "tx")]
+pub trait TransactionRpc {
+     #[method(name = "sendRawTransaction")]
+     async fn send_raw_transaction(&self, raw_tx: String) -> RpcResult<String>; // Returns Tx Hash
 }
 
-// Function to build the final module
-pub fn build_rpc_module(state: AppState) -> RpcModule<AppState> {
-    let mut module = RpcModule::new(state);
+// Example Subscription trait (Stage 2)
+#[rpc(server, client, subscription, namespace = "stream")]
+pub trait SubscriptionRpc {
+    #[subscription(name = "subscribeNewBlocks" => "newBlock", item = serde_json::Value)]
+    async fn subscribe_new_blocks(&self);
+
+    #[unsubscribe(name = "unsubscribeNewBlocks")]
+    async fn unsubscribe_new_blocks(&self, subscription_id: String) -> RpcResult<bool>;
+}
+
+// Define the concrete Tower Service type expected by Axum
+pub type RpcService = tower::util::BoxCloneService<http::Request<axum::body::Body>, http::Response<axum::body::Body>, std::convert::Infallible>;
+
+// Function to build the final RpcModule containing all method implementations
+fn build_rpc_module(state: Arc<AppState>) -> RpcModule<Arc<AppState>> {
+    let mut module = RpcModule::new(state.clone()); // Pass AppState here for context in methods
 
     // Register HTTP method implementations (Stage 1)
-    module.merge(BlockRpcImpl.into_rpc()).unwrap();
-    module.merge(TransactionRpcImpl.into_rpc()).unwrap();
+    module.merge(BlockRpcImpl.into_rpc()).expect("Failed to merge BlockRpc");
+    // module.merge(TransactionRpcImpl.into_rpc()).expect("Failed to merge TransactionRpc");
     // ... merge other service impls ...
 
     // Register WebSocket subscription implementations (Stage 2)
-    // module.merge(SubscriptionRpcImpl.into_rpc()).unwrap();
+    // module.merge(SubscriptionRpcImpl.into_rpc()).expect("Failed to merge SubscriptionRpc");
 
     module
 }
+
+
+// Tower Service Builder Example
+use jsonrpsee::server::{Server, ServerConfig, TowerServiceBuilder};
+use tower_http::cors::CorsLayer; // Example middleware
+use std::time::Duration; // For example config
+
+// Configure jsonrpsee server specifics (optional, adjust as needed)
+let config = ServerConfig::builder()
+    .max_connections(1000) // Example config
+    .ping_interval(Duration::from_secs(30)) // Example WS ping config
+    .build();
+
+// Create the TowerServiceBuilder.
+// We can optionally configure jsonrpsee-level middleware here,
+// but prefer applying global middleware at the axum Router level if possible.
+let tower_service_builder: TowerServiceBuilder<_, _> = Server::builder()
+    .set_config(config)
+    // Example: Applying middleware via jsonrpsee's builder (less common if using axum)
+    // .set_http_middleware(tower::ServiceBuilder::new().layer(CorsLayer::permissive()))
+    .to_service_builder();
 ```
 
 ### HTTP Method Implementation Example
 
 ```rust
 // In service/block.rs
-use crate::jsonrpc::infrastructure::state::AppState;
-use jsonrpsee::proc_macros::rpc;
-use jsonrpsee::{ErrorObjectOwned, types::ErrorObject};
+// ... imports ...
 
-// Implement the trait
 pub struct BlockRpcImpl;
 
 #[async_trait::async_trait]
 impl BlockRpcServer for BlockRpcImpl {
-    async fn get_block_by_height(&self, context: Context<AppState>, height: u64) -> Result<Option<serde_json::Value>, ErrorObjectOwned> {
+    // Method signature matches the trait definition
+    async fn get_block_by_height(&self, context: Arc<AppState>, height: u64) -> RpcResult<Option<serde_json::Value>> {
         log::info!("Handling getBlockByHeight for height: {}", height);
 
-        // Access AppState components via context
+        // Access AppState components
         let db = context.db_adapter();
         let config = context.config();
         
@@ -589,13 +788,26 @@ impl BlockRpcServer for BlockRpcImpl {
         match db.get_block_by_height(height).await {
             Ok(Some(block_data)) => {
                 // Convert block_data to serde_json::Value
-                Ok(Some(serde_json::to_value(block_data).map_err(|e| ErrorObject::internal_error())?))
+                log::debug!("Found block at height {}", height);
+                match serde_json::to_value(block_data) {
+                    Ok(json_value) => Ok(Some(json_value)),
+                    Err(e) => {
+                        log::error!("Serialization error for block {}: {}", height, e);
+                        // Convert serialization error to internal JSON-RPC error
+                        let app_error: error::Error = e.into();
+                        Err(app_error.into_error_object(config.sanitization()))
+                    }
+                }
             }
-            Ok(None) => Ok(None),
+            Ok(None) => {
+                log::debug!("Block not found at height {}", height);
+                Ok(None) // Block not found is not an error
+            }
             Err(db_err) => {
-                log::error!("Database error: {}", db_err);
-                // Convert db_err to ErrorObjectOwned using jsonrpc::error::Error
-                let app_error: crate::jsonrpc::error::Error = db_err.into();
+                log::error!("Database error fetching block {}: {}", height, db_err);
+                // Convert the specific database error into our top-level Error
+                let app_error: error::Error = db_err.into();
+                // Convert our Error into the JSON-RPC ErrorObjectOwned
                 Err(app_error.into_error_object(config.sanitization()))
             }
         }
@@ -603,62 +815,146 @@ impl BlockRpcServer for BlockRpcImpl {
 }
 ```
 
-### WebSocket Subscription Implementation Example
+### WebSocket Subscription Implementation Example (Conceptual for Stage 2)
 
 ```rust
 // In service/subscription.rs
-use crate::jsonrpc::infrastructure::state::AppState;
-use jsonrpsee::proc_macros::rpc;
-use jsonrpsee::{ErrorObjectOwned, SubscriptionSink};
-use jsonrpsee::types::SubscriptionId;
-use crate::jsonrpc::infrastructure::subscription::Topic;
+// ... imports ...
+use jsonrpsee::{SubscriptionSink, types::SubscriptionId};
+// ...
 
-// Implement the trait
 pub struct SubscriptionRpcImpl;
 
 #[async_trait::async_trait]
 impl SubscriptionRpcServer for SubscriptionRpcImpl {
-    async fn subscribe_events(&self, context: Context<AppState>, sink: SubscriptionSink) {
-        log::info!("Client connected for event subscription");
-        sink.accept().await.unwrap(); // Acknowledge the subscription
 
-        // Generate a unique SubscriptionId (e.g., using Uuid)
-        let sub_id = SubscriptionId::from(uuid::Uuid::new_v4().to_string());
+    // Method to handle new subscription requests
+    async fn subscribe_new_blocks(&self, context: Arc<AppState>, sink: SubscriptionSink) {
+        info!("Handling subscribeNewBlocks request");
 
-        // Add subscription to the SubscriptionManager
-        let filter = None; // Or create a specific filter
-        match context.subscription_manager().write().await.add_subscription(
-            context.session_id(), // Need a way to get SessionId
-            Topic::BlockAcceptance, // Example Topic
-            sink.clone(), // Clone sink for the manager
-            filter
-        ).await {
-            Ok(generated_id) => {
-                 // Optionally send the subscription ID back to the client if needed by protocol
-                 // sink.send(&SubscriptionMessage::from_json(&json!({ "subscription": generated_id })).unwrap()).await;
-                 log::info!("Subscription {} added for topic {}", generated_id, Topic::BlockAcceptance);
+        // 1. Accept the subscription tentatively
+        // This is necessary to get a SubscriptionId and keep the connection alive.
+        // The sink needs to be accepted or rejected quickly.
+        match sink.accept().await {
+            Ok(()) => {
+                let sub_id = sink.subscription_id();
+                debug!("Subscription tentatively accepted with ID: {}", sub_id);
+
+                // 2. Get exclusive write access to the SubscriptionManager
+                let mut manager = context.subscription_manager().write().await;
+
+                // 3. Try adding the subscription to the manager
+                let params = SubscriptionParams::NewBlocks; // Define params struct/enum
+                match manager.add_subscription(Topic::NewBlocks, params, sink).await {
+                    Ok(actual_sub_id) => {
+                        // Should ideally match the sink's ID, confirm if necessary
+                        info!("Successfully subscribed client to NewBlocks with ID: {}", actual_sub_id);
+                        // The manager now holds the sink and will send notifications.
+                    }
+                    Err(e) => {
+                        error!("Failed to add subscription {} to manager: {}", sub_id, e);
+                        // Explicitly reject/close the sink as adding failed
+                        let app_error: error::Error = e.into();
+                        let error_obj = app_error.into_error_object(context.config().sanitization());
+                        if let Err(close_err) = sink.close(error_obj).await {
+                             warn!("Failed to send close notification to sink {}: {}", sub_id, close_err);
+                        }
+                    }
+                }
             }
             Err(e) => {
-                log::error!("Failed to add subscription: {}", e);
-                // Attempt to close the sink with an error
-                let _ = sink.close(ErrorObject::from(e).into_owned()).await;
+                // Sink was already closed or invalid
+                error!("Failed to accept subscription sink: {}", e);
             }
         }
+        // Keep the connection alive implicitly by holding the sink in the manager
     }
 
-    async fn unsubscribe_events(&self, context: Context<AppState>, subscription_id: String) -> Result<bool, ErrorObjectOwned> {
-        log::info!("Client requested unsubscribe for ID: {}", subscription_id);
-        let parsed_id = SubscriptionId::from_str(&subscription_id).map_err(|_| ErrorObject::invalid_params("Invalid subscription ID format"))?;
+    // Method to handle unsubscription requests
+    async fn unsubscribe_new_blocks(&self, context: Arc<AppState>, subscription_id: String) -> RpcResult<bool> {
+        info!("Handling unsubscribeNewBlocks request for ID: {}", subscription_id);
 
-        match context.subscription_manager().write().await.remove_subscription(parsed_id).await {
-            Ok(_) => Ok(true),
+        // Attempt to parse the SubscriptionId
+        let sub_id = match SubscriptionId::parse(&subscription_id) {
+            Ok(id) => id,
+            Err(_) => {
+                warn!("Invalid subscription ID format: {}", subscription_id);
+                let err = Error::InvalidParams("Invalid subscription ID format".to_string());
+                return Err(err.into_error_object(context.config().sanitization()));
+            }
+        };
+
+        // Get write access to the manager
+        let mut manager = context.subscription_manager().write().await;
+
+        // Attempt to remove the subscription
+        match manager.remove_subscription(sub_id).await {
+            Ok(removed) => {
+                if removed {
+                    info!("Successfully unsubscribed ID: {}", subscription_id);
+                } else {
+                    warn!("Attempted to unsubscribe non-existent ID: {}", subscription_id);
+                }
+                Ok(removed)
+            }
             Err(e) => {
-                 log::warn!("Failed to remove subscription {}: {}", subscription_id, e);
-                 Err(ErrorObject::from(e).into_owned())
+                error!("Error removing subscription {}: {}", subscription_id, e);
+                let app_error: error::Error = e.into();
+                Err(app_error.into_error_object(context.config().sanitization()))
             }
         }
     }
 }
+
+// In server.rs (Conceptual Stage 2 Axum WS Handler)
+use axum::{
+    extract::{ws::{WebSocket, WebSocketUpgrade}, State, ConnectInfo},
+    response::Response,
+};
+
+async fn websocket_handler(
+    ws: WebSocketUpgrade,
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>, // Extract client IP if needed
+    // ... potentially other extractors for auth/context ...
+) -> Response {
+    info!("Incoming WebSocket upgrade request from: {}", addr);
+    // Upgrade the connection and pass it to our handler function
+    ws.on_upgrade(move |socket| handle_websocket_connection(socket, state, addr))
+}
+
+// Function to handle the established WebSocket connection
+async fn handle_websocket_connection(socket: WebSocket, state: Arc<AppState>, addr: SocketAddr) {
+    info!("WebSocket connection established from: {}", addr);
+
+    // --- This part requires the actual jsonrpsee integration API --- //
+    // Goal: Serve the RpcModule over the existing `socket` (which implements AsyncRead + AsyncWrite + Unpin)
+    // Look for functions like `jsonrpsee::server::serve_on` or similar in jsonrpsee docs/examples.
+
+    // Conceptual Example (replace with actual jsonrpsee code):
+    use jsonrpsee::server::ServerBuilder;
+
+    let module = crate::jsonrpc::service::build_rpc_module(state.clone());
+
+    // Hypothetical function to serve on an existing stream
+    match jsonrpsee::server::serve_on_stream(module, socket).await {
+        Ok(_) => {
+            info!("WebSocket connection from {} closed gracefully.", addr);
+        }
+        Err(e) => {
+            error!("WebSocket connection from {} failed: {}", addr, e);
+        }
+    }
+
+    // TODO: Replace conceptual code above with the actual jsonrpsee API.
+    warn!("WebSocket handling logic not fully implemented - requires jsonrpsee::server::serve_on_stream or equivalent.");
+    // Need to keep the connection alive or it will drop immediately.
+    // The actual `serve_on_stream` would likely handle this.
+    // For now, just drop: socket.close().await.ok();
+}
+
+// In setup_router (Stage 2):
+router = router.route("/ws", get(websocket_handler));
 ```
 
 ### Application State Definition
@@ -669,23 +965,35 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use crate::jsonrpc::config::JsonRpcConfig;
 use crate::jsonrpc::infrastructure::db::DatabaseAdapter;
-use crate::jsonrpc::infrastructure::subscription::SubscriptionManager; // Actual manager
+use crate::jsonrpc::infrastructure::subscription::manager::SubscriptionManager; // Actual manager
 use crate::jsonrpc::infrastructure::metrics::MetricsCollector;
 use crate::jsonrpc::infrastructure::manual_limiter::ManualRateLimiters;
 
+/// Shared application state accessible by all JSON-RPC methods and background tasks.
+///
+/// Components are wrapped in `Arc` or `Arc<RwLock>` to allow thread-safe access
+/// across asynchronous tasks and requests.
 #[derive(Clone)]
 pub struct AppState {
+    /// Server configuration settings.
     config: Arc<JsonRpcConfig>,
-    db_adapter: Arc<dyn DatabaseAdapter>,
+    /// Adapter for interacting with the blockchain database.
+    db_adapter: Arc<dyn DatabaseAdapter + Send + Sync>, // Ensure trait object is Send + Sync
+    /// Manages WebSocket event subscriptions.
     subscription_manager: Arc<RwLock<SubscriptionManager>>,
+    /// Collector for application metrics.
     metrics_collector: Arc<MetricsCollector>,
+    /// Handles manual, fine-grained rate limiting logic.
     manual_rate_limiters: Arc<ManualRateLimiters>,
 }
 
 impl AppState {
+    /// Creates a new instance of `AppState`.
+    ///
+    /// All components should be properly initialized before being passed here.
     pub fn new(
         config: Arc<JsonRpcConfig>,
-        db_adapter: Arc<dyn DatabaseAdapter>,
+        db_adapter: Arc<dyn DatabaseAdapter + Send + Sync>,
         subscription_manager: Arc<RwLock<SubscriptionManager>>,
         metrics_collector: Arc<MetricsCollector>,
         manual_rate_limiters: Arc<ManualRateLimiters>,
@@ -699,61 +1007,77 @@ impl AppState {
         }
     }
 
-    // Public getters for components
+    /// Returns a reference to the server configuration.
     pub fn config(&self) -> &Arc<JsonRpcConfig> { &self.config }
-    pub fn db_adapter(&self) -> &Arc<dyn DatabaseAdapter> { &self.db_adapter }
+
+    /// Returns a reference to the database adapter.
+    pub fn db_adapter(&self) -> &Arc<dyn DatabaseAdapter + Send + Sync> { &self.db_adapter }
+
+    /// Returns a reference to the subscription manager.
     pub fn subscription_manager(&self) -> &Arc<RwLock<SubscriptionManager>> { &self.subscription_manager }
+
+    /// Returns a reference to the metrics collector.
     pub fn metrics_collector(&self) -> &Arc<MetricsCollector> { &self.metrics_collector }
+
+    /// Returns a reference to the manual rate limiters.
     pub fn manual_rate_limiters(&self) -> &Arc<ManualRateLimiters> { &self.manual_rate_limiters }
 }
 ```
 
-## Initialization Sequence
+## Initialization Sequence (`axum` based)
 
-1. Load `JsonRpcConfig` from file/env.
-2. Initialize node components (Database Backend, Event Broadcast channel).
-3. Initialize Metrics Recorder.
-4. Initialize `RuskDbAdapter`.
-5. Initialize `SubscriptionManager` (passing event receiver).
-6. Initialize `ManualRateLimiters`.
-7. Create `AppState` instance, wrapping components in `Arc`/`Arc<RwLock>`.
-8. Build the merged `RpcModule` by creating service implementations (passing `AppState` if needed) and merging their modules.
-9. Configure `jsonrpsee::ServerBuilder`:
-    - Set HTTP/WebSocket listeners and ports.
-    - Apply HTTP Tower middleware (CORS, Governor, Trace, etc.).
-    - Configure WebSocket connection validators (e.g., for manual rate limiting).
-    - Configure TLS if needed.
-10. Build and start the `jsonrpsee::Server`, passing the `RpcModule`.
-11. Handle graceful shutdown signals.
+1. **Load `JsonRpcConfig`:** Parse configuration from file/environment variables.
+2. **Initialize node components:** Obtain necessary handles/interfaces from the main Rusk node process:
+    - Database Backend Handle (e.g., `rocksdb::DB` handle or equivalent).
+    - Node Event Broadcast Channel `Sender` (the `SubscriptionManager` will subscribe to this) - Stage 2.
+3. **Initialize Metrics Recorder:** Set up the global metrics recorder/exporter (e.g., Prometheus exporter).
+4. **Initialize `RuskDbAdapter`:** Create an instance of the `RuskDbAdapter`, passing it the database handle.
+5. **Initialize `SubscriptionManager` (Stage 2):** Create the `SubscriptionManager`, passing it a `Receiver` cloned from the node's event broadcast channel.
+6. **Initialize `ManualRateLimiters`:** Create based on configuration.
+7. **Create `AppState`:** Instantiate `AppState`, wrapping components like the DB adapter, subscription manager, config, etc., in `Arc` or `Arc<RwLock>`
+8. **Build `jsonrpsee` `RpcModule`:** Create the `RpcModule`, registering all implemented RPC service traits (e.g., `BlockRpcImpl`, `TransactionRpcImpl`, etc.) and passing the `Arc<AppState>` as context.
+9. **Convert `RpcModule` to `tower::Service`:** Use the appropriate `jsonrpsee` API to convert the `RpcModule` into a `tower::Service` compatible with `axum` (this is the crucial integration step, see `build_rpc_service` example).
+10. **Configure `axum::Router`:**
+    - Define routes: `/health` (GET), `/rpc` (POST/GET, mapped to the `jsonrpsee` service), `/ws` (GET, mapped to the `websocket_handler` - Stage 2).
+    - Apply `tower` middleware layers (e.g., `TraceLayer`, `CorsLayer`, `GovernorLayer`), and add `AppState` to the router using `.with_state()`.
+    - Mount the `jsonrpsee` service onto the `/rpc` route.
+    - (Stage 2) Add the WebSocket upgrade handler for the `/ws` route.
+    - Add `AppState` via `.with_state()`.
+11. **Load TLS Configuration:** Use `axum_server::tls_rustls::RustlsConfig::from_pem_file` if HTTPS is enabled in the config.
+12. **Start `axum-server`:** Bind to the configured address and port. Use `axum_server::bind_rustls` for HTTPS or `axum_server::bind` for HTTP. Pass the configured router using `.serve(router.into_make_service_with_connect_info::<SocketAddr>())`.
+13. **Handle Graceful Shutdown:** Use `.with_graceful_shutdown()` on the server, passing a future that resolves on a shutdown signal (e.g., Ctrl+C).
+14. **Coexistence (Transition Phase):** Crucially, ensure the Rusk node's main startup logic *also* continues to initialize and run the legacy WebSocket server if Stage 1 is complete but Stage 2 is not yet implemented or enabled.
 
 ## Error Handling Strategy
 
 The JSON-RPC server implements a layered error handling approach using `thiserror` for defining specific error types per layer and `jsonrpsee::types::ErrorObjectOwned` as the final wire format.
 
+Errors originating within the `jsonrpsee` service (i.e., during RPC method execution) are caught, converted to the top-level `jsonrpc::error::Error`, and then transformed into `ErrorObjectOwned` using `into_error_object()` before being returned to the client. Errors in `axum` middleware (like rate limiting) or handlers outside the `jsonrpsee` service require standard `axum` error handling.
+
 ### Error Structure
 
-Each logical layer or significant component has its own error module:
+Each logical layer or significant component defines its own error enum using `thiserror`. These are then wrapped by higher-level error enums, culminating in the top-level `jsonrpc::error::Error`.
 
 ```text
 jsonrpc/
-├── error.rs               # Top-level `Error` enum, wraps others
-├── config.rs              # Contains `ConfigError` (though defined here, conceptually part of config)
+├── error.rs               # Top-level `Error` enum, wraps others, provides `into_error_object`
+├── config.rs              # Contains `ConfigError`
 ├── service/
 │   └── error.rs           # `ServiceError` enum, wraps specific service errors
 └── infrastructure/
     ├── error.rs           # `InfrastructureError` enum, wraps specific infra errors
-    ├── db.rs              # Contains `DbError` (defined here)
-    ├── manual_limiter.rs  # Contains `ManualLimiterError` (defined here, wrapped by infra::error)
-    ├── state.rs           # Contains  `StateError` (defined here)
+    ├── db.rs              # Contains `DbError` (wrapped by `InfrastructureError`)
+    ├── manual_limiter.rs  # Contains `ManualLimiterError` (wrapped by `InfrastructureError`)
+    ├── state.rs           # Contains  `StateError` (wrapped by `InfrastructureError`)
     └── subscription/
-        └── error.rs       # `SubscriptionError` enum
+        └── error.rs       # `SubscriptionError` enum (wrapped by `InfrastructureError`)
 ```
 
 *Note: Specific errors like `DbError` might be defined within their respective modules (`db.rs`) but are conceptually part of the infrastructure error hierarchy and wrapped by `infrastructure::error::Error`. The top-level `error.rs` wraps errors from `service::error`, `infrastructure::error`, and `config::ConfigError`.*
 
 ### Error Types
 
-Define specific error enums for each layer using `thiserror`, ensuring they implement `std::error::Error` and `Display`.
+Specific error enums are defined using `thiserror` for clarity and ease of use. They must implement `std::error::Error` and `Display`.
 
 ```rust
 // Example: infrastructure::error::DbError
@@ -767,201 +1091,298 @@ pub enum DbError {
     QueryFailed(String),
     #[error("Resource not found: {0}")]
     NotFound(String),
-    // ... other variants
+    #[error("Database operation timed out")]
+    Timeout,
+    #[error("Invalid database state: {0}")]
+    InvalidState(String),
 }
 
 // Main jsonrpc::error::Error
 use thiserror::Error;
-use crate::jsonrpc::infrastructure;
-use crate::jsonrpc::service;
-// ...
+use crate::jsonrpc::infrastructure::{
+    db::DbError,
+    manual_limiter::ManualLimiterError,
+    state::StateError,
+    subscription::error::SubscriptionError,
+};
 
 #[derive(Debug, Error)]
 pub enum Error {
     #[error(transparent)]
-    Config(#[from] config::ConfigError),
+    Database(#[from] DbError),
     #[error(transparent)]
-    Infrastructure(#[from] infrastructure::error::Error),
+    Subscription(#[from] SubscriptionError),
     #[error(transparent)]
-    Service(#[from] service::error::Error),
-    #[error("Serialization error: {0}")]
-    Serialization(#[from] serde_json::Error),
-    #[error("Invalid parameters: {0}")]
-    InvalidParams(String),
-    #[error("Internal server error: {0}")]
-    Internal(String),
-    // ... other mappings ...
+    RateLimit(#[from] ManualLimiterError),
+    #[error(transparent)]
+    State(#[from] StateError),
+    #[error("Network I/O error: {0}")]
+    Io(#[from] std::io::Error),
+    // Add mappings for other infra errors
 }
 ```
 
 ### Error Conversion (`into_error_object`)
 
-Implement conversion from the internal `jsonrpc::error::Error` to `jsonrpsee::types::ErrorObjectOwned`:
+A method on the top-level `jsonrpc::error::Error` converts the internal error into the `ErrorObjectOwned` required by `jsonrpsee`. This method also handles error code mapping and message sanitization.
 
 ```rust
 // In jsonrpc::error
 use jsonrpsee::types::{error::ErrorCode, ErrorObjectOwned};
 use crate::jsonrpc::config::SanitizationConfig;
+use crate::jsonrpc::infrastructure;
+use crate::jsonrpc::service;
+use std::borrow::Cow;
 
 impl Error {
+    /// Converts the internal error into a JSON-RPC 2.0 `ErrorObjectOwned`.
+    ///
+    /// This method maps internal error variants to appropriate JSON-RPC error codes
+    /// and sanitizes the error message based on the provided configuration.
     pub fn into_error_object(self, sanitize_config: &SanitizationConfig) -> ErrorObjectOwned {
-        let (code, message, data) = match self {
-            Error::Config(e) => (ErrorCode::InternalError.code(), format!("Configuration error: {}", e), None),
-            Error::Infrastructure(e) => (
-                // Map infra errors to codes
-                ErrorCode::InternalError.code(),
-                format!("Infrastructure error: {}", e),
-                None
+        let (code, detailed_message, data) = match self {
+            // Config Errors
+            Error::Config(e) => (
+                -32001, // Custom: Configuration Error
+                format!("Configuration error: {}", e),
+                None,
             ),
-            Error::Service(e) => (
-                // Map service errors to codes (potentially custom range)
-                -32001, // Example custom code
-                format!("Service error: {}", e),
-                None
+            // Infrastructure Errors
+            Error::Infrastructure(infra_err) => {
+                match infra_err {
+                    infrastructure::error::Error::Database(db_err) => (
+                        -32002, // Custom: Database Error
+                        format!("Database error: {}", db_err),
+                        None
+                    ),
+                    infrastructure::error::Error::Subscription(sub_err) => (
+                         -32008, // Custom: Subscription Error
+                         format!("Subscription error: {}", sub_err),
+                         None
+                    ),
+                    infrastructure::error::Error::RateLimit(rl_err) => (
+                         -32007, // Custom: Rate Limit Exceeded
+                         format!("Rate limit error: {}", rl_err),
+                         None
+                    ),
+                    infrastructure::error::Error::State(st_err) => (
+                         -32003, // Custom: Application State Error
+                         format!("Application state error: {}", st_err),
+                         None
+                    ),
+                    infrastructure::error::Error::Io(io_err) => (
+                         -32000, // Custom: Generic Infrastructure/IO Error
+                         format!("Network I/O error: {}", io_err),
+                         None
+                    ),
+                    // Add mappings for other infra errors
+                }
+            },
+            // Service Errors
+            Error::Service(service_err) => {
+                // Example: Map specific service errors if needed, otherwise use generic code
+                let service_code = match &service_err {
+                    service::error::Error::Block(_) => -32010,
+                    service::error::Error::Transaction(_) => -32011,
+                    // ... other service error mappings ...
+                    _ => -32009, // Custom: Generic Service Error
+                };
+                (service_code, format!("Service error: {}", service_err), None)
+            },
+            // Serialization/Deserialization Errors
+            Error::Serialization(e) | Error::Deserialization(e) => (
+                ErrorCode::ParseError.code(), // Standard: Parse Error (covers JSON issues)
+                format!("Serialization/Deserialization error: {}", e),
+                None,
             ),
-            Error::Serialization(e) => (ErrorCode::ParseError.code(), "Serialization error".to_string(), None),
+            // Standard JSON-RPC Errors
             Error::InvalidParams(msg) => (ErrorCode::InvalidParams.code(), msg, None),
+            Error::MethodNotFound(method) => (ErrorCode::MethodNotFound.code(), format!("Method not found: {}", method), None),
+            Error::ResourceNotFound(resource) => (-32004, format!("Resource not found: {}", resource), None),
+            Error::Validation(reason) => (-32005, format!("Validation error: {}", reason), None),
+            Error::Transport(details) => (-32006, format!("Transport error: {}", details), None),
+            Error::Timeout(operation) => (-32015, format!("Operation timed out: {}", operation), None),
+            Error::Unauthorized(reason) => (-32016, format!("Unauthorized: {}", reason), None),
+            // Internal Error (Catch-all)
             Error::Internal(msg) => (ErrorCode::InternalError.code(), msg, None),
-            // ... other mappings ...
         };
 
-        // Apply sanitization to the message
-        let sanitized_message = sanitize_message(&message, sanitize_config).into_owned();
+        // Apply sanitization based on config
+        let sanitized_message = sanitize_message(&detailed_message, sanitize_config).into_owned();
 
         ErrorObjectOwned::owned(code, sanitized_message, data)
     }
 }
-
-// sanitize_message helper function (implementation omitted for brevity)
-fn sanitize_message<'a>(message: &'a str, config: &SanitizationConfig) -> std::borrow::Cow<'a, str> { 
-    // ... implementation ...
-     message.into() // Placeholder
-}
 ```
-
-RPC method implementations should catch internal errors, convert them to `jsonrpc::error::Error`, and then use `into_error_object()` before returning them as `Err(...)`.
 
 ### JSON-RPC Error Codes
 
-Map internal errors to standard JSON-RPC error codes:
+Use standard JSON-RPC error codes where they fit semantically. Use the custom server error range (`-32000` to `-32099`) for application-specific errors.
 
-| Code   | Message          | Description                     |
-| ------ | ---------------- | ------------------------------- |
-| -32700 | Parse error      | Invalid JSON                    |
-| -32600 | Invalid request  | Not conforming to JSON-RPC spec |
-| -32601 | Method not found | Method does not exist           |
-| -32602 | Invalid params   | Invalid parameters              |
-| -32603 | Internal error   | Internal JSON-RPC error         |
+**Standard Codes Used:**
 
-Custom error code ranges:
+| Code   | Message          | Description                     | `jsonrpc::error::Error` Variant(s) |
+| :----- | :--------------- | :------------------------------ | :--------------------------------- |
+| -32700 | Parse error      | Invalid JSON                    | `jsonrpsee` internal               |
+| -32600 | Invalid request  | Not conforming to JSON-RPC spec | `jsonrpsee` internal               |
+| -32601 | Method not found | Method does not exist           | `Error::MethodNotFound`            |
+| -32602 | Invalid params   | Invalid parameters              | `Error::InvalidParams`             |
+| -32603 | Internal error   | Internal JSON-RPC error         | `Error::Internal`, some catch-alls |
 
-| Code Range       | Category                     |
-| ---------------- | ---------------------------- |
-| -32000 to -32099 | Server errors                |
-| -32100 to -32199 | Database errors              |
-| -32200 to -32299 | Application logic errors     |
-| -32300 to -32399 | Rate limiting and quotas     |
-| -32400 to -32499 | Authentication/authorization |
+**Custom Server Error Codes (`-32000` to `-32099`):**
+
+| Proposed Code | Description                   | `jsonrpc::error::Error` Variant(s) (Examples)           |
+| :------------ | :---------------------------- | :------------------------------------------------------ |
+| -32000        | Generic Infrastructure Error  | `Error::Infrastructure(infra::Error::Io(_))`            |
+| -32001        | Configuration Error           | `Error::Config(_)`                                      |
+| -32002        | Database Error                | `Error::Infrastructure(infra::Error::Database(_))`      |
+| -32003        | Application State Error       | `Error::Infrastructure(infra::Error::State(_))`         |
+| -32004        | Resource Not Found            | `Error::ResourceNotFound(_)`                            |
+| -32005        | Validation Error              | `Error::Validation(_)`                                  |
+| -32006        | Transport Error               | `Error::Transport(_)`                                   |
+| -32007        | Rate Limit Exceeded           | `Error::Infrastructure(infra::Error::RateLimit(_))`     |
+| -32008        | Subscription Error            | `Error::Infrastructure(infra::Error::Subscription(_))`  |
+| -32009        | Generic Service Error         | `Error::Service(_)` (fallback)                          |
+| -32010        | Block Service Error           | `Error::Service(service::error::Error::Block(_))`       |
+| -32011        | Transaction Service Error     | `Error::Service(service::error::Error::Transaction(_))` |
+| ...           | Other Specific Service Errors | ...                                                     |
+| -32099        | Unspecified Server Error      | Catch-all if needed                                     |
 
 ### Error Metrics
 
 Integrate error handling with metrics collection:
 
-- Record error occurrences by type and layer
-- Track error rates for each endpoint/method
-- Monitor error distribution patterns
-- Set up alerting thresholds for critical errors
+- **Error Count:** Use a counter metric (e.g., `rpc_errors_total`) with labels for error code, error type (e.g., `db`, `config`, `validation`), and potentially the RPC method name.
 
-Metrics to collect:
+```rust
+// Example usage within into_error_object or where errors are caught
+metrics::counter!("rpc_errors_total", "code" => code.to_string(), "type" => error_type_label).increment(1);
+```
 
-- Error counts by type
-- Error rates by endpoint
-- Latency impact of errors
-- Error severity distribution
-- Client-specific error patterns
+- **Request Outcome:** Label request duration histograms or summaries with success/failure status to analyze the performance impact of errors.
+- **Alerting:** Configure alerts based on:
+  - High rate of specific critical errors (e.g., high rate of `InternalError` or `DbError`).
+  - Significant increase in overall error rate.
+  - High rate of client-facing errors like `-32602 Invalid params` (might indicate client issues or unclear API).
 
 ### WebSocket Error Handling
 
-- **Connection Errors:** Handled by `jsonrpsee` during setup or via validators. Logged or cause connection rejection.
-- **RPC Errors:** Methods invoked over WebSocket return `Result<_, ErrorObjectOwned>` just like HTTP methods. `jsonrpsee` sends the error object back over the WebSocket.
-- **Subscription Errors:**
-  - Errors during `subscribe*` calls return an `ErrorObjectOwned` to the client.
-  - Errors adding the subscription internally (e.g., in `SubscriptionManager::add_subscription`) should ideally be propagated back so the `subscribe*` method can return an `ErrorObjectOwned`. If not possible, the `SubscriptionSink::close` method can be used to notify the client of the failure.
-  - Errors during event *publishing* (e.g., client buffer full, rate limited) are handled by the `SubscriptionManager` (logged, stats updated, potentially dropping the subscription after repeated failures).
+- **Stage 1:** Handled by the legacy server.
+- **Stage 2:**
+  - **Connection Errors:** Errors during the WebSocket upgrade handshake in the `axum` handler (`websocket_handler`) should be logged. `axum` will typically return an appropriate HTTP error response (e.g., 500) if the upgrade fails server-side.
+  - **RPC Errors over WS:** If a standard RPC call (request/response) over an established WebSocket fails within the `jsonrpsee` service, `jsonrpsee` should automatically send back a standard JSON-RPC error response over the WebSocket.
+  - **Subscription Initiation Errors:** If an error occurs *during* the `subscribe*` method call (e.g., invalid parameters, initial rate limit check, failure to accept sink), the method should return `Err(ErrorObjectOwned)` which `jsonrpsee` sends back as the response to the subscription request.
+  - **Subscription Runtime Errors:**
+    - **Adding to Manager:** If `SubscriptionManager::add_subscription` fails *after* `sink.accept()` was called, the `subscribe*` method must explicitly close the sink using `sink.close(error_object).await` to notify the client why the accepted subscription isn't actually working.
+    - **Event Publishing:** Errors encountered by the `SubscriptionManager` while trying to send notifications to a client (e.g., buffer full, rate limited) are handled by the `SubscriptionManager` (logged, stats updated, potentially dropping the subscription after repeated failures).
 
 ### Error Response Format
 
-Standardize error responses:
+Standardize error responses according to JSON-RPC 2.0:
 
-- Include error code and message
-- Add context-specific details when appropriate
-- Normalize error representations across layers
-- Maintain consistent severity levels
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "request_id_or_null",
+  "error": {
+    "code": -32xxx, // Integer error code (standard or custom)
+    "message": "Sanitized error message string", // String description
+    "data": null // Optional: Primitive or Structured value (e.g., validation details). Use with extreme caution, ensure no sensitive data.
+  }
+}
+```
+
+- The `message` field **must** be sanitized according to `SanitizationConfig` before being sent.
+- The `data` field should generally be `null` unless providing specific, non-sensitive details explicitly allowed by the API design (e.g., detailed validation failures for `InvalidParams`).
 
 ## Testing Strategy
 
 1. **Unit Tests:** Test individual functions, modules, and components in isolation (e.g., config parsing, error conversion, filter logic, `RuskDbAdapter` methods with mock backend). Use mock objects extensively.
 2. **Infrastructure Integration Tests:** Test interactions between infrastructure components (e.g., `AppState` initialization, `ManualRateLimiters` with config).
 3. **Service Integration Tests (`tests/jsonrpc`)**:
-    - Start a test instance of the `jsonrpsee` server (`ServerBuilder`).
-    - Use `jsonrpsee::http_client::HttpClient` to test all HTTP RPC methods.
-    - Use `jsonrpsee::ws_client::WsClient` to test WebSocket connectivity and all subscription RPC methods (`subscribe*`, `unsubscribe`, `getStatus`).
-    - Mock dependencies like the `DatabaseAdapter` and the node's event source (`broadcast::channel`) to control test scenarios.
-    - Verify correct responses for valid requests and appropriate `ErrorObjectOwned` for errors.
-    - Test rate limiting (HTTP middleware, manual method limits, WS connection limits, subscription creation limits, event delivery limits).
-    - Test subscription event filtering and delivery.
-    - Test error handling paths and edge cases.
-4. **End-to-End Tests:** (Potentially separate) Tests involving a fully running Rusk node and the JSON-RPC server, verifying interactions with real components.
-5. **Benchmark Tests:** Measure performance under load using tools like `oha` or custom test clients.
+    - Modify test setup: Instead of starting a `jsonrpsee::Server`, start an `axum` server using `axum-server`, configured with the test `AppState` and the `jsonrpsee` service mounted on `/rpc`. Use `tokio::test` and potentially `reqwest` or `hyper` for HTTP tests.
+    - Use `jsonrpsee::http_client::HttpClient` pointing to the test `axum` server's `/rpc` endpoint to test HTTP methods.
+    - **Stage 1:** WebSocket tests target the *legacy* server's address.
+    - **Stage 2:** Use `jsonrpsee::ws_client::WsClient` pointing to the test `axum` server's `/ws` endpoint. Test subscription lifecycle, filtering, rate limits, and subscription cleanup. Verify the legacy server is no longer active.
+    - Verify `axum` middleware (CORS headers, rate limiting responses) in addition to JSON-RPC responses/errors.
+4. **End-to-End Tests:** (Potentially separate) Tests involving a fully running Rusk node and the JSON-RPC server, verifying interactions with real components. Targets the `axum` server endpoint.
+5. **Benchmark Tests:** Measure performance under load using tools like `oha` or custom test clients, targeting the `/rpc` endpoint of the `axum` server.
 
 ## Implementation Plan (Staged Approach)
 
 ### Overview
 
-This plan outlines the incremental implementation of the `jsonrpsee`-based JSON-RPC server, divided into two main stages to prioritize delivering HTTP functionality first, followed by WebSocket subscriptions.
+This plan outlines the incremental implementation of the JSON-RPC server using `axum` for transport and `jsonrpsee` as a hosted service. Stage 1 focuses on HTTP, running alongside the legacy WebSocket server. Stage 2 integrates WebSocket handling into the `axum` server and decommissions the legacy server.
 
-### Stage 1: Core Infrastructure & HTTP Server
+### Stage 1: Core Infrastructure \& `axum` HTTP Server
 
-**Objective:** Implement the foundational server infrastructure (configuration, errors, state, DB, metrics, rate limiting), set up the `jsonrpsee` server for **HTTP only**, and implement all non-subscription RPC methods.
-
-*Key Tasks:*
-
-- **Core Infrastructure Setup:** Establish the base project structure, define comprehensive configuration (`JsonRpcConfig`), implement layered error handling (`jsonrpc::error`), create the shared application state (`AppState`), implement the database adapter (`DatabaseAdapter`), set up metrics collection (`infrastructure::metrics`), and build the manual rate limiting system (`ManualRateLimiters`).
-- **HTTP Server Setup:** Initialize and configure the `jsonrpsee::Server` for HTTP transport, integrate necessary Tower middleware (e.g., `tower-governor` for rate limiting, CORS, tracing), define server-side RPC traits (`#[rpc(server)]`) for all non-subscription service categories (Block, Tx, Contract, Network, Prover).
-- **Implement HTTP Services:** Develop the core logic within service implementations (e.g., `BlockRpcImpl`) for all defined HTTP RPC methods, handling requests, interacting with the `AppState` (Database, Config, Rate Limiters), and formatting responses or errors.
-- **Testing:** Create unit tests for core infrastructure components (config, errors, state), integration tests for the database adapter against a real backend, and comprehensive HTTP client integration tests (`jsonrpsee::http_client`) verifying all RPC methods, rate limiting, error handling, and other server features.
-
-### Stage 2: WebSocket and Subscription Implementation
-
-**Objective:** Add WebSocket support to the server, implement the chosen subscription management strategy, implement subscription-related RPC methods, and add WebSocket-specific testing.
+**Objective:** Implement foundational infrastructure, set up an `axum` server (with `axum-server`) for **HTTP/HTTPS only**, mount the `jsonrpsee` service for non-subscription methods, and run concurrently with the existing legacy WebSocket server.
 
 *Key Tasks:*
 
-- **Subscription Infrastructure:** Implement core subscription types (e.g., `Topic`, `SubscriptionId`, parameter structs, `SubscriptionError`), develop event filtering logic (`Filter` trait and implementations), and build the chosen `SubscriptionManager` variant (including the background event processing task, state management, and integration with `AppState`).
-- **WebSocket Server Setup:** Enable and configure the WebSocket listener in the `jsonrpsee::ServerBuilder`, integrate connection-level validation (e.g., manual rate limiting using `ws_rpc_connect_validator`), define subscription-specific RPC traits (`#[rpc(subscription)]`), and merge the subscription service module into the main `RpcModule`.
-- **Implement Subscription Service:** Develop the logic for subscription-related RPC methods (`subscribe*`, `unsubscribe`, `getSubscriptionStatus`) within a service implementation (e.g., `SubscriptionRpcImpl`), interacting with the `SubscriptionManager` to manage subscription lifecycles and status.
-- **Testing:** Create unit tests for the subscription infrastructure (manager logic, filters, types), comprehensive WebSocket client integration tests (`jsonrpsee::ws_client`) covering connection, subscription lifecycle (subscribing, event delivery, filtering, rate limits, unsubscribing, status checks), and specific tests for the background event processing task's behavior and error handling.
+1. **Core Infrastructure Setup:** Establish the base project structure, define comprehensive configuration (`JsonRpcConfig`), implement layered error handling (`jsonrpc::error`), create the shared application state (`AppState`), implement the database adapter (`DatabaseAdapter`), set up metrics collection (`infrastructure::metrics`), and build the manual rate limiting system (`ManualRateLimiters`).
+2. **`axum` HTTP Server Setup:**
+    - Create `jsonrpc::server::run_server` function accepting `AppState`.
+    - Inside `run_server`, define `axum::Router`.
+    - Define `#[rpc(server)]` traits for non-subscription services.
+    - Implement non-subscription service logic (e.g., `BlockRpcImpl`).
+    - Build `jsonrpsee::RpcModule` for HTTP methods.
+    - Convert `RpcModule` to a `tower::Service` (`RpcService`).
+    - Mount `RpcService` onto the `/rpc` route in the `axum::Router`.
+    - Add other routes like `/health`.
+    - Apply Tower middleware (CORS, Governor, Trace) to the `axum::Router` via `.layer()`.
+    - Use `axum-server` to bind and serve the router, handling TLS via `RustlsConfig`.
+    - Implement graceful shutdown.
+3. **`RuskNodeBuilder` Integration:** Modify the node's `build_and_run` (or equivalent startup sequence) to:
+    - Load `JsonRpcConfig`.
+    - Create `AppState` (DB handle, etc.).
+    - Spawn the `jsonrpc::server::run_server(app_state).await` task using `tokio::spawn`.
+    - **Preserve:** Ensure the existing legacy WebSocket server initialization active. Add comments clarifying its temporary role for WS.
+4. **Testing:** Unit tests for infra. Integration tests using an `axum` test server, `jsonrpsee::http_client`, verifying HTTP methods.
+
+### Stage 2: WebSocket and Subscription Implementation (`axum` Integration)
+
+**Objective:** Integrate WebSocket support directly into the `axum` server using `axum::extract::ws` and hand off connections to `jsonrpsee` for handling subscriptions. Implement the subscription logic (`SubscriptionManager`, filters, RPC methods) and decommission the legacy WebSocket server.
+
+*Key Tasks:*
+
+1. **Subscription Infrastructure:** Implement core types (`Topic`, `SubscriptionId`, `SubscriptionParams`, `SubscriptionError`), develop event filtering logic (`Filter` trait and implementations), and build the chosen `SubscriptionManager` variant (including the background event processing task, state management, and integration with `AppState`). Integrate manager with `AppState`.
+2. **`axum` WebSocket Integration:**
+    - Add a WebSocket upgrade route (e.g., `/ws`) to the `axum::Router`.
+    - Implement the `axum` WebSocket handler (`async fn handle_websocket(...)`).
+    - Determine and implement the mechanism to hand off the `axum::ws::WebSocket` stream to `jsonrpsee` for RPC/subscription handling over WS. (Requires investigating `jsonrpsee` APIs).
+    - Define `#[rpc(subscription)]` traits.
+    - Implement subscription service logic (`SubscriptionRpcImpl`).
+    - Merge subscription RPCs into the main `RpcModule` used by the `jsonrpsee` service.
+3. **`RuskNodeBuilder` Modification:** Remove the initialization code for the legacy WebSocket server.
+4. **Testing:** Unit tests for subscription infra. Integration tests using `jsonrpsee::ws_client` targeting the `axum` server's `/ws` endpoint. Test full subscription lifecycle, filtering, rate limits, and cleanup. Verify legacy server is gone.
 
 ### Integration Testing Schedule
 
-- [ ] After Stage 1: Test all HTTP RPC methods and core infrastructure (config, errors, metrics, HTTP rate limits).
-- [ ] After Stage 2: Test WebSocket connectivity, all subscription methods, event delivery with filters, WebSocket rate limits, and subscription cleanup.
+- **Post-Stage 1:** Allocate time specifically for running integration tests (`tests/jsonrpc/`) focusing on all implemented HTTP methods via `HttpClient`. Verify correct responses, error handling according to defined codes, and middleware behavior (CORS, rate limiting). Manually confirm legacy WS server functionality remains intact.
+- **Post-Stage 2:** Allocate time for running integration tests (`tests/jsonrpc/`) focusing on WebSocket interactions via `jsonrpsee::ws_client` targeting the `axum` server's `/ws` endpoint. Test subscription lifecycle, filtering, rate limits, and cleanup. Verify legacy server is removed.
 
 ### Performance Testing
 
-- Conduct load testing after each stage
-- Perform comprehensive performance testing after all stages are complete
-- Optimize based on identified bottlenecks
+- **Post-Stage 1:** Conduct initial baseline load tests against the `/rpc` endpoint using `oha` or similar tools. Identify any immediate bottlenecks in HTTP handling, DB access, or basic middleware.
+- **Post-Stage 2:** Conduct more comprehensive load tests targeting both `/rpc` (HTTP) and `/ws` (WebSocket subscriptions and potentially RPC over WS). Simulate realistic scenarios. Measure latency, throughput, error rates, and resource usage (CPU, memory).
 
 ### Documentation Updates
 
-- Update API documentation after each stage
-- Create examples for each implemented method
-- Document any deviations from the original specification
+- **During/After Stage 1:** Document all implemented HTTP RPC methods in the main API documentation (e.g., Wiki, `docs/api.md`). Include request/response examples, error codes. Update `JSON-RPC-server-specs.md` with any deviations found during implementation.
+- **During/After Stage 2:** Document all implemented WebSocket subscription methods (`subscribe*`, `unsubscribe*`) and the format of notification messages (`item = ...`). Update API docs and examples. Finalize `JSON-RPC-server-specs.md`.
+- **Continuous:** Maintain comprehensive doc comments (`///`) for all public items (structs, traits, functions, fields, modules) including usage examples, error conditions, and safety notes, following the project's documentation standards.
 
 ### Final Review
 
-- Conduct security review of the entire API
-- Verify implementation matches specification
-- Perform backwards compatibility validation
-- Ensure all error cases are handled properly
+- **Security:** Perform a thorough security review focusing on:
+  - Input validation (preventing injection, DoS via large requests).
+  - Authentication/Authorization (if applicable, ensure middleware/checks are correct).
+  - Error message sanitization (preventing information leakage).
+  - Middleware configuration (CORS origins, rate limits).
+  - Resource exhaustion (DB connections, memory for subscriptions, file handles).
+  - Dependency vulnerabilities (`cargo audit`).
+- **Specification Compliance:** Verify that the final implementation adheres to the `JSON-RPC-server-specs.md` document and the JSON-RPC 2.0 standard.
+- **Backwards Compatibility:** If replacing an existing API, ensure compatibility or clearly document breaking changes.
+- **Error Handling:** Review error handling paths to ensure all expected errors are caught, logged appropriately, and result in correct, sanitized JSON-RPC error responses.
+- **Code Quality:** Perform a final code review focusing on clarity, maintainability, adherence to coding style guidelines, and documentation completeness.
