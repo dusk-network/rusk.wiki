@@ -2,47 +2,122 @@
 
 ## Table of Contents
 
-- [Types](#types)
-  - [Type Conventions](#type-conventions)
-  - [Request Types](#request-types)
-  - [Response Types](#response-types)
-- [Methods](#methods)
-  - [Get Blocks Queries](#get-blocks-queries)
+- [Block Methods](#block-methods)
+  - [Table of Contents](#table-of-contents)
+  - [Block Types](#block-types)
+  - [Types](#types)
+    - [Type Conventions](#type-conventions)
+    - [Request Types](#request-types)
+    - [Response Types](#response-types)
+  - [Methods](#methods)
+    - [Get Blocks Queries](#get-blocks-queries)
     - [getBlockByHash](#getblockbyhash)
+      - [Parameters](#parameters-0)
+      - [Returns](#returns-0)
+      - [Errors](#errors-0)
+      - [Examples](#examples-0)
     - [getBlockByHeight](#getblockbyheight)
+      - [Parameters](#parameters-1)
+      - [Returns](#returns-1)
+      - [Errors](#errors-1)
+      - [Examples](#examples-1)
     - [getLatestBlock](#getlatestblock)
+      - [Parameters](#parameters-2)
+      - [Returns](#returns-2)
+      - [Errors](#errors-2)
+      - [Examples](#examples-2)
     - [getBlockRange](#getblockrange)
+      - [Parameters](#parameters-3)
+      - [Returns](#returns-3)
+      - [Errors](#errors-3)
+      - [Examples](#examples-3)
     - [getLatestBlocks](#getlatestblocks)
+      - [Parameters](#parameters-4)
+      - [Returns](#returns-4)
+      - [Errors](#errors-4)
+      - [Examples](#examples-4)
     - [getBlocksCount](#getblockscount)
+      - [Parameters](#parameters-5)
+      - [Returns](#returns-5)
+      - [Errors](#errors-5)
+      - [Examples](#examples-5)
     - [getBlockPair](#getblockpair)
-  - [Get Block Status](#get-block-status)
+      - [Parameters](#parameters-6)
+      - [Returns](#returns-6)
+      - [Errors](#errors-6)
+      - [Examples](#examples-6)
+    - [Get Block Status](#get-block-status)
     - [getBlockStatus](#getblockstatus)
-  - [Get Block Events](#get-block-events)
+      - [Parameters](#parameters-7)
+      - [Returns](#returns-7)
+      - [Errors](#errors-7)
+      - [Examples](#examples-7)
+    - [Get Block Events](#get-block-events)
     - [getBlockEventsByHash](#getblockeventsbyhash)
+      - [Parameters](#parameters-8)
+      - [Returns](#returns-8)
+      - [Errors](#errors-8)
+      - [Examples](#examples-8)
     - [getBlockEventsByHeight](#getblockeventsbyheight)
+      - [Parameters](#parameters-9)
+      - [Returns](#returns-9)
+      - [Errors](#errors-9)
+      - [Examples](#examples-9)
     - [getLatestBlockEvents](#getlatestblockevents)
-  - [Get Block Transactions](#get-block-transactions)
+      - [Parameters](#parameters-10)
+      - [Returns](#returns-10)
+      - [Errors](#errors-10)
+      - [Examples](#examples-10)
+    - [Get Block Transactions](#get-block-transactions)
     - [getBlockTransactionsByHash](#getblocktransactionsbyhash)
+      - [Parameters](#parameters-11)
+      - [Returns](#returns-11)
+      - [Errors](#errors-11)
+      - [Examples](#examples-11)
     - [getBlockTransactionRangeByHash](#getblocktransactionrangebyhash)
-    - [getLastBlockTransactionsByHash](#getlastblocktransactionsbyhash)
+      - [Parameters](#parameters-12)
+      - [Returns](#returns-12)
+      - [Errors](#errors-12)
+      - [Examples](#examples-12)
     - [getBlockTransactionsByHeight](#getblocktransactionsbyheight)
+      - [Parameters](#parameters-14)
+      - [Returns](#returns-14)
+      - [Errors](#errors-14)
+      - [Examples](#examples-14)
     - [getBlockTransactionRangeByHeight](#getblocktransactionrangebyheight)
+      - [Parameters](#parameters-15)
+      - [Returns](#returns-15)
+      - [Errors](#errors-15)
+      - [Examples](#examples-15)
     - [getLastBlockTransactionsByHeight](#getlastblocktransactionsbyheight)
-  - [Specialized Methods](#specialized-methods)
+      - [Parameters](#parameters-16)
+      - [Returns](#returns-16)
+      - [Errors](#errors-16)
+      - [Examples](#examples-16)
+    - [Specialized Methods](#specialized-methods)
     - [getNextBlockWithPhoenixTransaction](#getnextblockwithphoenixtransaction)
-  - [Get Gas Price](#get-gas-price)
+      - [Parameters](#parameters-17)
+      - [Returns](#returns-17)
+      - [Errors](#errors-17)
+      - [Examples](#examples-17)
+    - [Get Gas Price](#get-gas-price)
     - [getGasPrice](#getgasprice)
-- [Implementation Notes](#implementation-notes)
+      - [Parameters](#parameters-18)
+      - [Returns](#returns-18)
+      - [Errors](#errors-18)
+      - [Examples](#examples-18)
 
 ## Block Types
 
 Blocks in the Dusk Network have two states:
+
 - **Provisional**: Block has been accepted but not yet finalized
 - **Final**: Block has reached finality and cannot be reverted
 
 ## Types
 
 > NOTE: Some field names and values in this API documentation differ from their internal Rusk codebase counterparts to provide better clarity and consistency with common blockchain API conventions:
+>
 > 1. Field name changes:
 >    Block and Header:
 >    - `prev_block_hash` → `previous_hash`: More descriptive
@@ -63,21 +138,23 @@ Blocks in the Dusk Network have two states:
 >    - Block status type: Using `"Final"` instead of internal `"Finalized"` for consistency with status values
 
 ### Type Conventions
- 
+
  String representation is used for:
- - Hashes (hex-encoded)
- - Public keys (base58-encoded)
- - Values that can exceed JavaScript's Number.MAX_SAFE_INTEGER (2^53 - 1):
-   - Block rewards and fees (atomic units)
-   - Gas prices and amounts
-   - Chain-dependent values that may grow large
- 
+
+- Hashes (hex-encoded)
+- Public keys (base58-encoded)
+- Values that can exceed JavaScript's Number.MAX_SAFE_INTEGER (2^53 - 1):
+  - Block rewards and fees (atomic units)
+  - Gas prices and amounts
+  - Chain-dependent values that may grow large
+
  Number representation is used for:
- - User-defined limits and counts
- - Protocol versions
- - Sequence numbers
- - Index values
- - Other values that won't exceed 2^53 - 1
+
+- User-defined limits and counts
+- Protocol versions
+- Sequence numbers
+- Index values
+- Other values that won't exceed 2^53 - 1
 
 ### Request Types
 
@@ -113,26 +190,22 @@ type BlockPairRequest = {
 
 type BlockTransactionsByHashRequest = {
     block_hash: string    // 32-byte block hash as hex string
-    contract_id?: string  // Optional 32-byte contract ID as hex string
 }
 
 type BlockTransactionsByHeightRequest = {
     height: number           // Block height
-    contract_id?: string    // Optional 32-byte contract ID as hex string
 }
 
 type BlockTransactionRangeByHashRequest = {
     block_hash: string    // 32-byte block hash as hex string
     start_index: number   // Starting transaction index
-    end_index: number    // Ending transaction index (inclusive)
-    contract_id?: string  // Optional 32-byte contract ID as hex string
+    count: number         // The maximum number of transactions to retrieve
 }
 
 type BlockTransactionRangeByHeightRequest = {
     height: number           // Block height
     start_index: number     // Starting transaction index
-    end_index: number      // Ending transaction index (inclusive)
-    contract_id?: string   // Optional 32-byte contract ID as hex string
+    count: number      // The maximum number of transactions to retrieve
 }
 
 type LastBlockTransactionsByHashRequest = {
@@ -144,11 +217,10 @@ type LastBlockTransactionsByHashRequest = {
 type LastBlockTransactionsByHeightRequest = {
     height: number          // Block height
     count: number          // Number of transactions to return
-    contract_id?: string   // Optional 32-byte contract ID as hex string
 }
 
 type BlockStatusRequest = {
-    block_hash: string     // 32-byte block hash as hex string
+    block_height: number     // Block height
 }
 
 type NextPhoenixBlockRequest = {
@@ -206,24 +278,38 @@ type BlockPairResponse = {
 }
 
 type TransactionResponse = {
-    hash: string           // 32-byte transaction hash as hex string (64 chars)
+    tx_hash: string           // 32-byte transaction hash as hex string (64 chars)
     version: number       // Protocol version number
-    type: "Phoenix" | "Moonlight" // Transaction type
-    gas_spent: string    // u64, Gas consumed as numeric string
-    block_height: string // u64, Block height as numeric string
-    transaction_data: PhoenixTransactionData | MoonlightTransactionData
+    tx_type: "Phoenix" | "Moonlight" // Transaction type
+    gas_price: string       // u64, Gas price in atomic units as numeric string
+    gas_limit: string       // u64, Gas limit as numeric string
+    raw_data: string        // Raw transaction data as hex string
+    status: string          // Optional detailed execution status (Pending, Executed, Failed). Populated when status information is available and requested
+    block_height: string // Optional u64, Block height as numeric string
+    block_hash: string // Optional 32-byte block hash as hex string (64 chars)
+    gas_spent: string    // Optional u64, Gas consumed as numeric string
+    timestamp: string    // Optional u64, Uniximestamp (in seconds) of the block where the transaction was included as numeric string
+    error: string        // Optional error message if status is Failed
+    transaction_data: PhoenixTransactionData | MoonlightTransactionData | DeployTransactionData
 }
 
 type PhoenixTransactionData = {
     nullifiers: string[]  // Array of 32-byte nullifiers as hex strings (64 chars each)
     outputs: string[]    // Array of 32-byte outputs as hex strings (64 chars each)
+    proof: string       // Zero-knowledge proof data validating the transaction as hex strings (64 chars each) 
 }
 
 type MoonlightTransactionData = {
     sender: string      // BLS public key as base58 string
-    receiver: string    // BLS public key as base58 string
+    receiver: string    // Optional BLS public key as base58 string
     value: string      // u64, Amount in atomic units as numeric string
     nonce: string      // u64, Transaction nonce as numeric string
+    memo: string       // Optional arbitrary data included in the transaction as hex string
+}
+
+type DeployTransactionData = {
+    bytecode: string      // Hex-encoded WASM bytecode of the deployed contract
+    init_args: string    // Optional hex-encoded initialization arguments for the contract's `init` function
 }
 
 type GasPriceStats = {
@@ -245,6 +331,7 @@ Returns detailed information about a block identified by its hash.
 #### Parameters
 
 [BlockByHashRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | block_hash | string | yes | The block hash as a hex-encoded 32-byte string |
@@ -303,23 +390,6 @@ Returns a [Block](#response-types) object.
 }
 ```
 
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**:
-  ```rust
-  async fn block_by_hash(ctx: &Context<'_>, hash: String) -> OptResult<Block>
-  ```
-- **Process**:
-  1. Decode the hex block hash
-  2. Query the database for block with matching hash
-  3. Transform the light block to API block format
-  4. Fetch transactions if requested with `include_txs`
-  5. Calculate reward, fees, and gas metrics
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| t.light_block(&hash))
-  ```
-
 ### getBlockByHeight
 
 Returns detailed information about a block at the specified height.
@@ -327,6 +397,7 @@ Returns detailed information about a block at the specified height.
 #### Parameters
 
 [BlockByHeightRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | height | number | yes | Block height. Non-negative values query the specific height, any negative value returns the most recently accepted block |
@@ -340,6 +411,7 @@ Returns a [Block](#response-types) object.
 
 | Code | Message | Description |
 |------|---------|-------------|
+| -32602 | Invalid params | Invalid height (negative or too large) |
 | -32603 | Internal error | Database or internal error |
 | -32000 | Block not found | Block at specified height doesn't exist |
 
@@ -395,24 +467,6 @@ Returns a [Block](#response-types) object.
 }
 ```
 
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**:
-  ```rust
-  async fn block_by_height(ctx: &Context<'_>, height: f64) -> OptResult<Block>
-  ```
-- **Process**:
-  1. Handle negative height as request for latest block
-  2. For non-negative height, get block hash at specified height
-  3. Use block hash to retrieve full block data
-  4. Transform the light block to API block format
-  5. Fetch transactions if requested with `include_txs`
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| t.block_hash_by_height(height as u64))
-  DB::view(|t| t.light_block(&hash))
-  ```
-
 ### getLatestBlock
 
 Returns information about the most recent block.
@@ -420,6 +474,7 @@ Returns information about the most recent block.
 #### Parameters
 
 [LatestBlocksRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | include_txs | boolean | no | If true, includes transaction details. Defaults to false |
@@ -474,35 +529,14 @@ Returns a [Block](#response-types) object.
 }
 ```
 
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**:
-  ```rust
-  async fn last_block(ctx: &Context<'_>) -> FieldResult<Block>
-  ```
-- **Process**:
-  1. Retrieve the latest block hash from metadata
-  2. Use hash to fetch the light block
-  3. Transform to API block format
-  4. Fetch transactions if requested with `include_txs`
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| {
-      let hash = t.op_read(MD_HASH_KEY)?;
-      match hash {
-          None => Ok(None),
-          Some(hash) => t.light_block(&hash),
-      }
-  })
-  ```
-
-### getBlockRange
+### getBlocksRange
 
 Returns a sequence of blocks within the specified height range.
 
 #### Parameters
 
 [BlockRangeRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | start_height | number | yes | Starting block height |
@@ -517,8 +551,7 @@ Returns an array of [Block](#response-types) objects.
 
 | Code | Message | Description |
 |------|---------|-------------|
-| -32602 | Invalid params | start_height > end_height |
-| -32602 | Invalid params | start_height is negative |
+| -32602 | Invalid params | Invalid height range (negative, too large, or end < start) |
 | -32603 | Internal error | Database or internal error |
 
 #### Examples
@@ -566,25 +599,6 @@ Returns an array of [Block](#response-types) objects.
 }
 ```
 
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**:
-  ```rust
-  async fn blocks_range(ctx: &Context<'_>, from: u64, to: u64) -> FieldResult<Vec<Block>>
-  ```
-- **Process**:
-  1. Validate range parameters (from ≤ to)
-  2. Get block hash for the highest height in range
-  3. Follow prev_block_hash links to collect blocks in range
-  4. Transform blocks to API format
-  5. Fetch transactions if requested
-  6. Return blocks in ascending height order
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| t.block_hash_by_height(height))
-  DB::view(|t| t.light_block(&hash))
-  ```
-
 ### getLatestBlocks
 
 Returns the specified number of most recent blocks.
@@ -592,6 +606,7 @@ Returns the specified number of most recent blocks.
 #### Parameters
 
 [LatestBlocksRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | count | number | yes | Number of latest blocks to return |
@@ -605,7 +620,7 @@ Returns an array of [Block](#response-types) objects, ordered from newest to old
 
 | Code | Message | Description |
 |------|---------|-------------|
-| -32602 | Invalid params | count <= 0 |
+| -32602 | Invalid params | Invalid count (zero or too large) |
 | -32603 | Internal error | Database or internal error |
 
 #### Examples
@@ -671,24 +686,6 @@ Returns an array of [Block](#response-types) objects, ordered from newest to old
 }
 ```
 
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**:
-  ```rust
-  async fn last_blocks(ctx: &Context<'_>, count: u64) -> FieldResult<Vec<Block>>
-  ```
-- **Process**:
-  1. Verify count is positive
-  2. Get latest block first
-  3. Follow prev_block_hash links to collect requested number of blocks
-  4. Transform blocks to API format
-  5. Fetch transactions if requested
-  6. Return blocks in descending height order
-- **Related Methods**:
-  ```rust
-  async fn last_block(ctx: &Context<'_>) -> FieldResult<Block>
-  ```
-
 ### getBlocksCount
 
 Returns the total number of blocks in the blockchain.
@@ -696,6 +693,7 @@ Returns the total number of blocks in the blockchain.
 #### Parameters
 
 [BlocksCountRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | finalized_only | boolean | no | If true, returns only finalized blocks count. Defaults to false |
@@ -733,37 +731,17 @@ Returns a [BlocksCountResponse](#response-types) object.
 }
 ```
 
-#### Implementation
-- **Source**: Not directly present, would use latest block height
-- **Primary Method**:
-  ```rust
-  async fn last_block(ctx: &Context<'_>) -> FieldResult<Block>
-  ```
-- **Process**:
-  1. Get latest block
-  2. Extract height value
-  3. Return as total blocks count
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| {
-      let hash = t.op_read(MD_HASH_KEY)?;
-      match hash {
-          None => Ok(None),
-          Some(hash) => t.light_block(&hash),
-      }
-  })
-  ```
-
 ### getBlockPair
 
-Returns both the latest block and the latest finalized block.
+Returns both the latest candidate block with transaction data and the latest finalized block.
 
 #### Parameters
 
 [BlockPairRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| include_txs | boolean | no | If true, includes transaction details. Defaults to false |
+| include_txs | boolean | no | If true, includes transaction details in the finalized block. Defaults to false |
 
 #### Returns
 
@@ -837,39 +815,19 @@ Returns a [BlockPairResponse](#response-types) object.
 }
 ```
 
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**:
-  ```rust
-  async fn last_block_pair(&self, ctx: &Context<'_>) -> FieldResult<BlockPair>
-  ```
-- **Process**:
-  1. Get latest block using `last_block`
-  2. Scan backwards from tip to find latest finalized block
-  3. Return both blocks in API format
-- **Related Methods**:
-  ```rust
-  DB::view(|v| {
-      for height in (0..=tip_height).rev() {
-          if let Ok(Some((hash, Label::Final(_)))) = v.block_label_by_height(height) {
-              return Ok((height, hash));
-          }
-      }
-  })
-  ```
-
 ### Get Block Status
 
 ### getBlockStatus
 
-Returns the finalization status of a block identified by its hash.
+Returns the finalization status of a block identified by its height.
 
 #### Parameters
 
 [BlockStatusRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| block_hash | string | yes | The block hash as a hex-encoded 32-byte string |
+| block_height | number | yes | The block height |
 
 #### Returns
 
@@ -879,9 +837,9 @@ Returns an object with the [BlockStatus](#response-types) of the block.
 
 | Code | Message | Description |
 |------|---------|-------------|
-| -32602 | Invalid params | Invalid hash format (not 64 hex chars) |
+| -32602 | Invalid params | Invalid height (non-positive or too large) |
 | -32603 | Internal error | Database or internal error |
-| -32000 | Block not found | Block with specified hash doesn't exist |
+| -32000 | Block not found | Block with specified height doesn't exist |
 
 #### Examples
 
@@ -892,7 +850,7 @@ Returns an object with the [BlockStatus](#response-types) of the block.
     "id": 1,
     "method": "getBlockStatus",
     "params": {
-        "block_hash": "8f42e39b74c3d85b21586837d7fee0b464981c935d271b5852684407b0d1624a"
+        "block_height": 12345
     }
 }
 
@@ -904,34 +862,7 @@ Returns an object with the [BlockStatus](#response-types) of the block.
         "status": "Final",          // String: "Final" or "Provisional"
     }
 }
-
-// Response for non-finalized block
-{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "result": {
-        "type": "Provisional",    // String: "Final" or "Provisional"
-        "timestamp": 1650000100,  // Number: Unix timestamp in milliseconds
-        "consensus_round": 3      // Number: consensus round number
-    }
-}
 ```
-
-#### Implementation
-- **Source**: `node/src/archive/sqlite.rs`
-- **Primary Method**:
-  ```rust
-  pub async fn match_finalized_block_height_hash(&self, block_height: i64, hex_block_hash: &str) -> Result<bool>
-  ```
-- **Process**:
-  1. Decode the hex block hash
-  2. Check if block exists
-  3. Determine if block is finalized using block labels
-  4. Return appropriate status
-- **Related DB Methods**:
-  ```rust
-  DB::view(|v| v.block_label_by_height(height))
-  ```
 
 ### Get Block Events
 
@@ -941,14 +872,13 @@ Returns events emitted during block execution for a block identified by its hash
 
 #### Parameters
 
-[BlockByHashRequest](#request-types):
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | block_hash | string | yes | The block hash as a hex-encoded 32-byte string |
 
 #### Returns
 
-Returns an array of [BlockEvent](#response-types) objects.
+Returns an array of [BlockEvent](#response-types) objects. 
 
 #### Errors
 
@@ -956,7 +886,7 @@ Returns an array of [BlockEvent](#response-types) objects.
 |------|---------|-------------|
 | -32602 | Invalid params | Invalid hash format (not 64 hex chars) |
 | -32603 | Internal error | Database or internal error |
-| -32000 | Block not found | Block with specified hash doesn't exist |
+| -32000 | Not found | Block with specified hash doesn't exist or has no associated events |
 
 #### Examples
 
@@ -992,31 +922,15 @@ Returns an array of [BlockEvent](#response-types) objects.
 }
 ```
 
-#### Implementation
-- **Source**: `node/src/archive/sqlite.rs`
-- **Primary Method**:
-  ```rust
-  pub async fn fetch_json_events_by_hash(&self, hex_block_hash: &str) -> Result<String>
-  ```
-- **Process**:
-  1. Decode the hex block hash
-  2. Query archive for events in the specified block
-  3. Format events data with contract and transaction context
-- **Related Archive Methods**:
-  ```rust
-  Archive::get_events_by_block_hash(block_hash)
-  ```
-
 ### getBlockEventsByHeight
 
 Returns events emitted during block execution for a block at the specified height.
 
 #### Parameters
 
-[BlockByHeightRequest](#request-types):
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| height | number | yes | Block height to query. Non-negative values query the specific height, any negative value returns events from the most recently accepted block |
+| height | number | yes | Block height to query. |
 
 #### Returns
 
@@ -1026,8 +940,9 @@ Returns an array of [BlockEvent](#response-types) objects.
 
 | Code | Message | Description |
 |------|---------|-------------|
+| -32602 | Invalid params | Invalid height (non-positive or too large) |
 | -32603 | Internal error | Database or internal error |
-| -32000 | Block not found | Block at specified height doesn't exist |
+| -32000 | Block not found | Block at specified height doesn't exist or has no associated events |
 
 #### Examples
 
@@ -1062,21 +977,6 @@ Returns an array of [BlockEvent](#response-types) objects.
     ]
 }
 ```
-
-#### Implementation
-- **Source**: `node/src/archive/sqlite.rs`
-- **Primary Method**:
-  ```rust
-  pub async fn fetch_json_events_by_height(&self, block_height: i64) -> Result<String>
-  ```
-- **Process**:
-  1. Handle negative height as request for latest block
-  2. Query archive for events in the specified block
-  3. Format events data with contract and transaction context
-- **Related Archive Methods**:
-  ```rust
-  Archive::get_events_by_block_height(block_height)
-  ```
 
 ### getLatestBlockEvents
 
@@ -1127,21 +1027,6 @@ Returns an array of [BlockEvent](#response-types) objects.
 }
 ```
 
-#### Implementation
-- **Source**: `node/src/archive/sqlite.rs`
-- **Primary Method**:
-  ```rust
-  pub async fn fetch_json_last_events(&self) -> Result<String>
-  ```
-- **Process**:
-  1. Get the latest block height
-  2. Query archive for events in the latest block
-  3. Format events data with contract and transaction context
-- **Related Archive Methods**:
-  ```rust
-  Archive::get_events_by_block_height(latest_height)
-  ```
-
 ### Get Block Transactions
 
 ### getBlockTransactionsByHash
@@ -1151,10 +1036,10 @@ Returns all transactions from a block identified by its hash.
 #### Parameters
 
 [BlockTransactionsByHashRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | block_hash | string | yes | The block hash as a hex-encoded 32-byte string |
-| contract_id | string | no | Optional 32-byte contract ID as hex string to filter transactions |
 
 #### Returns
 
@@ -1165,7 +1050,6 @@ Returns an array of [TransactionResponse](#response-types) objects.
 | Code | Message | Description |
 |------|---------|-------------|
 | -32602 | Invalid params | Invalid hash format (not 64 hex chars) |
-| -32602 | Invalid params | Invalid contract ID format (if provided) |
 | -32603 | Internal error | Database or internal error |
 | -32000 | Block not found | Block with specified hash doesn't exist |
 
@@ -1179,7 +1063,6 @@ Returns an array of [TransactionResponse](#response-types) objects.
     "method": "getBlockTransactionsByHash",
     "params": {
         "block_hash": "8f42e39b74c3d85b21586837d7fee0b464981c935d271b5852684407b0d1624a",
-        "contract_id": "0200000000000000000000000000000000000000000000000000000000000000"  // Optional
     }
 }
 
@@ -1222,25 +1105,6 @@ Returns an array of [TransactionResponse](#response-types) objects.
 }
 ```
 
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**:
-  ```rust
-  async fn block_txs(ctx: &Context<'_>, last: Option<u64>, range: Option<[u64; 2]>, contract: Option<String>) -> FieldResult<Vec<SpentTransaction>>
-  ```
-- **Process**:
-  1. Decode the hex block hash
-  2. Get block by hash
-  3. Extract transaction IDs from block
-  4. Fetch full transaction data for each ID
-  5. Filter by contract ID if specified
-  6. Return formatted transaction list
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| t.light_block(&hash))
-  DB::view(|t| t.ledger_tx(&tx_id))
-  ```
-
 ### getBlockTransactionRangeByHash
 
 Returns a range of transactions from a block identified by its hash.
@@ -1248,12 +1112,12 @@ Returns a range of transactions from a block identified by its hash.
 #### Parameters
 
 [BlockTransactionRangeByHashRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | block_hash | string | yes | The block hash as a hex-encoded 32-byte string |
-| start_index | number | yes | Starting transaction index |
-| end_index | number | yes | Ending transaction index (inclusive) |
-| contract_id | string | no | Optional 32-byte contract ID as hex string to filter transactions |
+| start_index | number | yes | The starting index (0-based) of the transaction range |
+| count | number | yes | The maximum number of transactions to retrieve |
 
 #### Returns
 
@@ -1264,9 +1128,8 @@ Returns an array of [TransactionResponse](#response-types) objects.
 | Code | Message | Description |
 |------|---------|-------------|
 | -32602 | Invalid params | Invalid hash format (not 64 hex chars) |
-| -32602 | Invalid params | Invalid contract ID format (if provided) |
-| -32602 | Invalid params | start_index > end_index |
-| -32602 | Invalid params | Invalid index values (negative) |
+| -32602 | Invalid params | Invalid start_index (too large) |
+| -32602 | Invalid params | Invalid count (zero or too large) |
 | -32603 | Internal error | Database or internal error |
 | -32000 | Block not found | Block with specified hash doesn't exist |
 
@@ -1281,8 +1144,7 @@ Returns an array of [TransactionResponse](#response-types) objects.
     "params": {
         "block_hash": "8f42e39b74c3d85b21586837d7fee0b464981c935d271b5852684407b0d1624a",
         "start_index": 0,
-        "end_index": 1,
-        "contract_id": "0200000000000000000000000000000000000000000000000000000000000000"  // Optional
+        "count": 1,
     }
 }
 
@@ -1324,129 +1186,6 @@ Returns an array of [TransactionResponse](#response-types) objects.
     ]
 }
 ```
-
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**: 
-  ```rust
-  async fn block_txs(ctx: &Context<'_>, last: Option<u64>, range: Option<[u64; 2]>, contract: Option<String>) -> FieldResult<Vec<SpentTransaction>>
-  ```
-- **Process**:
-  1. Decode the hex block hash
-  2. Get block by hash
-  3. Extract transaction IDs from block
-  4. Apply range filtering (start_index to end_index)
-  5. Fetch full transaction data for each ID in range
-  6. Filter by contract ID if specified
-  7. Return formatted transaction list
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| t.light_block(&hash))
-  DB::view(|t| t.ledger_tx(&tx_id))
-  ```
-
-### getLastBlockTransactionsByHash
-
-Returns the specified number of most recent transactions from a block identified by its hash.
-
-#### Parameters
-
-[LastBlockTransactionsByHashRequest](#request-types):
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| block_hash | string | yes | The block hash as a hex-encoded 32-byte string |
-| count | number | yes | Number of transactions to return |
-| contract_id | string | no | Optional 32-byte contract ID as hex string to filter transactions |
-
-#### Returns
-
-Returns an array of [TransactionResponse](#response-types) objects, ordered from newest to oldest.
-
-#### Errors
-
-| Code | Message | Description |
-|------|---------|-------------|
-| -32602 | Invalid params | Invalid hash format (not 64 hex chars) |
-| -32602 | Invalid params | Invalid contract ID format (if provided) |
-| -32602 | Invalid params | count <= 0 |
-| -32603 | Internal error | Database or internal error |
-| -32000 | Block not found | Block with specified hash doesn't exist |
-
-#### Examples
-
-```json
-// Request
-{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "getLastBlockTransactionsByHash",
-    "params": {
-        "block_hash": "8f42e39b74c3d85b21586837d7fee0b464981c935d271b5852684407b0d1624a",
-        "count": 2,
-        "contract_id": "0200000000000000000000000000000000000000000000000000000000000000"  // Optional
-    }
-}
-
-// Response
-{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "result": [
-        {
-            "hash": "8f42e39b74c3d85b21586837d7fee0b464981c935d271b5852684407b0d1624b",    // 32-byte transaction hash as hex string
-            "version": 1,                // u8, Protocol version number (0-255)
-            "type": "Phoenix",           // Transaction type: "Phoenix" or "Moonlight"
-            "gas_spent": "25000",        // String: u64 gas spent
-            "block_height": "1000",      // String: u64 block height
-            "transaction_data": {
-                "nullifiers": [
-                    "7f42e39b74c3d85b21586837d7fee0b464981c935d271b5852684407b0d1624c",    // 32-byte nullifier as hex string
-                    "7f42e39b74c3d85b21586837d7fee0b464981c935d271b5852684407b0d1624d"     // 32-byte nullifier as hex string
-                ],
-                "outputs": [
-                    "8f42e39b74c3d85b21586837d7fee0b464981c935d271b5852684407b0d1624e",    // 32-byte output as hex string
-                    "8f42e39b74c3d85b21586837d7fee0b464981c935d271b5852684407b0d1624f"     // 32-byte output as hex string
-                ]
-            }
-        },
-        {
-            "hash": "7f42e39b74c3d85b21586837d7fee0b464981c935d271b5852684407b0d1624a",    // 32-byte transaction hash as hex string
-            "version": 1,                // u8, Protocol version number (0-255)
-            "type": "Moonlight",         // Transaction type: "Phoenix" or "Moonlight"
-            "gas_spent": "21000",        // String: u64 gas spent
-            "block_height": "1000",      // String: u64 block height
-            "transaction_data": {
-                "sender": "DU5KRFf74RyPiZdU8qWngsSk3YRVzPh34B7maWrlrqghkwZd",      // Base58-encoded BLS public key
-                "receiver": "DU5KRFf74RyPiZdU8qWngsSk3YRVzPh34B7maWrlrqghkwZe",    // Base58-encoded BLS public key
-                "value": "1000000000",   // String: u64 amount in atomic units
-                "nonce": "42"            // String: u64 nonce
-            }
-        }
-    ]
-}
-```
-
-Note: The response follows the same structure as previous transaction methods but returns the most recent transactions from the block in reverse chronological order.
-
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**:
-  ```rust
-  async fn block_txs(ctx: &Context<'_>, last: Option<u64>, range: Option<[u64; 2]>, contract: Option<String>) -> FieldResult<Vec<SpentTransaction>>
-  ```
-- **Process**:
-  1. Decode the hex block hash
-  2. Get block by hash
-  3. Extract transaction IDs from block
-  4. Take the last 'count' transactions
-  5. Fetch full transaction data for each ID
-  6. Filter by contract ID if specified
-  7. Return formatted transaction list in reverse order
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| t.light_block(&hash))
-  DB::view(|t| t.ledger_tx(&tx_id))
-  ```
 
 ### getBlockTransactionsByHeight
 
@@ -1455,10 +1194,10 @@ Returns all transactions from a block at the specified height.
 #### Parameters
 
 [BlockTransactionsByHeightRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| height | number | yes | Block height to query. Non-negative values query the specific height, any negative value returns transactions from the most recently accepted block |
-| contract_id | string | no | Optional 32-byte contract ID as hex string to filter transactions |
+| height | number | yes | Block height to query. Positive value representing the specific block height |
 
 #### Returns
 
@@ -1468,7 +1207,6 @@ Returns an array of [TransactionResponse](#response-types) objects.
 
 | Code | Message | Description |
 |------|---------|-------------|
-| -32602 | Invalid params | Invalid contract ID format (if provided) |
 | -32603 | Internal error | Database or internal error |
 | -32000 | Block not found | Block at specified height doesn't exist |
 
@@ -1482,7 +1220,6 @@ Returns an array of [TransactionResponse](#response-types) objects.
     "method": "getBlockTransactionsByHeight",
     "params": {
         "height": 1000,
-        "contract_id": "0200000000000000000000000000000000000000000000000000000000000000"  // Optional
     }
 }
 
@@ -1525,27 +1262,6 @@ Returns an array of [TransactionResponse](#response-types) objects.
 }
 ```
 
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**:
-  ```rust
-  async fn block_txs(ctx: &Context<'_>, last: Option<u64>, range: Option<[u64; 2]>, contract: Option<String>) -> FieldResult<Vec<SpentTransaction>>
-  ```
-- **Process**:
-  1. Handle negative height as request for latest block
-  2. Get block hash at height
-  3. Get block by hash
-  4. Extract transaction IDs from block
-  5. Fetch full transaction data for each ID
-  6. Filter by contract ID if specified
-  7. Return formatted transaction list
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| t.block_hash_by_height(height))
-  DB::view(|t| t.light_block(&hash))
-  DB::view(|t| t.ledger_tx(&tx_id))
-  ```
-
 ### getBlockTransactionRangeByHeight
 
 Returns a range of transactions from a block at the specified height.
@@ -1553,12 +1269,12 @@ Returns a range of transactions from a block at the specified height.
 #### Parameters
 
 [BlockTransactionRangeByHeightRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| height | number | yes | Block height to query. Non-negative values query the specific height, any negative value returns transactions from the most recently accepted block |
+| height | number | yes | Block height to query. NPositive value representing the specific block height |
 | start_index | number | yes | Starting transaction index |
-| end_index | number | yes | Ending transaction index (inclusive) |
-| contract_id | string | no | Optional 32-byte contract ID as hex string to filter transactions |
+| count | number | yes | The maximum number of transactions to retrieve |
 
 #### Returns
 
@@ -1568,11 +1284,10 @@ Returns an array of [TransactionResponse](#response-types) objects.
 
 | Code | Message | Description |
 |------|---------|-------------|
-| -32602 | Invalid params | Invalid contract ID format (if provided) |
-| -32602 | Invalid params | start_index > end_index |
-| -32602 | Invalid params | Invalid index values (negative) |
+| -32602 | Invalid params | Invalid start_index (too large) |
+| -32602 | Invalid params | Invalid count (zero) |
 | -32603 | Internal error | Database or internal error |
-| -32000 | Block not found | Block at specified height doesn't exist |
+| -32000 | Block not found | Block with specified height doesn't exist |
 
 #### Examples
 
@@ -1629,28 +1344,6 @@ Returns an array of [TransactionResponse](#response-types) objects.
 }
 ```
 
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**:
-  ```rust
-  async fn block_txs(ctx: &Context<'_>, last: Option<u64>, range: Option<[u64; 2]>, contract: Option<String>) -> FieldResult<Vec<SpentTransaction>>
-  ```
-- **Process**:
-  1. Handle negative height as request for latest block
-  2. Get block hash at height
-  3. Get block by hash
-  4. Extract transaction IDs from block
-  5. Apply range filtering (start_index to end_index)
-  6. Fetch full transaction data for each ID in range
-  7. Filter by contract ID if specified
-  8. Return formatted transaction list
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| t.block_hash_by_height(height))
-  DB::view(|t| t.light_block(&hash))
-  DB::view(|t| t.ledger_tx(&tx_id))
-  ```
-
 ### getLastBlockTransactionsByHeight
 
 Returns the specified number of most recent transactions from a block at the specified height.
@@ -1658,11 +1351,11 @@ Returns the specified number of most recent transactions from a block at the spe
 #### Parameters
 
 [LastBlockTransactionsByHeightRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| height | number | yes | Block height to query. Non-negative values query the specific height, any negative value returns transactions from the most recently accepted block |
-| count | number | yes | Number of transactions to return |
-| contract_id | string | no | Optional 32-byte contract ID as hex string to filter transactions |
+| height | number | yes | Block height to query. Positive value representing the specific block height |
+| count | number | yes | The maximum number of last transactions to retrieve |
 
 #### Returns
 
@@ -1672,8 +1365,7 @@ Returns an array of [TransactionResponse](#response-types) objects, ordered from
 
 | Code | Message | Description |
 |------|---------|-------------|
-| -32602 | Invalid params | Invalid contract ID format (if provided) |
-| -32602 | Invalid params | count <= 0 |
+| -32602 | Invalid params | Invalid count (zero) |
 | -32603 | Internal error | Database or internal error |
 | -32000 | Block not found | Block at specified height doesn't exist |
 
@@ -1731,39 +1423,17 @@ Returns an array of [TransactionResponse](#response-types) objects, ordered from
 }
 ```
 
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain/graphql/block.rs`
-- **Primary Method**:
-  ```rust
-  async fn block_txs(ctx: &Context<'_>, last: Option<u64>, range: Option<[u64; 2]>, contract: Option<String>) -> FieldResult<Vec<SpentTransaction>>
-  ```
-- **Process**:
-  1. Handle negative height as request for latest block
-  2. Get block hash at height
-  3. Get block by hash
-  4. Extract transaction IDs from block
-  5. Take the last 'count' transactions
-  6. Fetch full transaction data for each ID
-  7. Filter by contract ID if specified
-  8. Return formatted transaction list in reverse order
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| t.block_hash_by_height(height))
-  DB::view(|t| t.light_block(&hash))
-  DB::view(|t| t.ledger_tx(&tx_id))
-  ```
-
 ### Specialized Methods
 
 ### getNextBlockWithPhoenixTransaction
 
-Returns the height of the next block containing a Phoenix transaction after the specified height.
+Returns the height of the next block **after** the given height  that contains at least one Phoenix transaction.
 
 #### Parameters
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| from_height | number | yes | Starting block height to search from |
+| from_height | number | yes | starting block height to search from |
 
 #### Returns
 
@@ -1803,22 +1473,6 @@ Returns the block height as a string, or null if no Phoenix transaction is found
 }
 ```
 
-#### Implementation
-- **Source**: `node/src/archive/sqlite.rs`
-- **Primary Method**:
-  ```rust
-  pub async fn next_phoenix(&self, block_height: i64) -> Result<Option<u64>>
-  ```
-- **Process**:
-  1. Search archive for blocks containing Phoenix transactions
-  2. Start search from specified height
-  3. Return height of next matching block or null if none found
-- **Related Archive Methods**:
-  ```sql
-  SELECT MIN(block_height) FROM events
-  WHERE block_height > ? AND topic = 'phoenix'
-  ```
-
 ### Get Gas Price
 
 ### getGasPrice
@@ -1828,6 +1482,7 @@ Returns gas price statistics from mempool transactions to help users set appropr
 #### Parameters
 
 [GasPriceRequest](#request-types):
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | max_transactions | number | no | Maximum number of transactions to analyze. If not specified, all available transactions will be analyzed |
@@ -1840,7 +1495,7 @@ Returns a [GasPriceStats](#response-types) object.
 
 | Code | Message | Description |
 |------|---------|-------------|
-| -32602 | Invalid params | max_transactions < 0 |
+| -32602 | Invalid params | max_transactions is not a positive integer |
 | -32603 | Internal error | Database or internal error |
 
 #### Examples
@@ -1881,47 +1536,4 @@ Returns a [GasPriceStats](#response-types) object.
 }
 ```
 
-#### Implementation
-- **Source**: `rusk/rusk/src/lib/http/chain.rs`
-- **Primary Method**:
-  ```rust
-  async fn get_gas_price(&self, max_transactions: usize) -> anyhow::Result<ResponseData>
-  ```
-- **Process**:
-  1. Retrieve gas prices from mempool transactions
-  2. Limit to specified maximum number of transactions
-  3. Calculate statistics (min, max, avg, median)
-  4. Return formatted statistics
-- **Related DB Methods**:
-  ```rust
-  DB::view(|t| -> anyhow::Result<Vec<u64>> {
-      Ok(t.mempool_txs_ids_sorted_by_fee()?
-          .take(max_transactions)
-          .map(|(gas_price, _)| gas_price)
-          .collect())
-  })
-  ```
 - **Note**: When the mempool is empty, all gas price values default to "1" to ensure a minimum viable gas price is always available.
-
-## Implementation Notes
-
-### Block Query Processing
-1. Block Resolution:
-   - Handle negative height values (latest block queries)
-   - Consider caching latest block data
-   - Implement efficient block lookup by hash
-
-2. Response Formatting:
-   - Format block status consistently ("Final"/"Provisional")
-   - Handle optional transaction inclusion
-   - Map Rusk block types to API response types
-
-3. Range Queries:
-   - Implement pagination for large ranges
-   - Cache frequently requested ranges
-   - Handle partial range results
-
-4. Event Queries:
-   - Format event data consistently
-   - Implement efficient contract filtering
-   - Preserve event ordering
