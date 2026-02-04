@@ -36,21 +36,28 @@ The components of this URL are detailed in the table below:
 | pathname | `[target]` | The event target.                                 |
 | pathname | `[topic]`  | The specific topic of the event.                  |
 
+> [!IMPORTANT]
+> Every segment is mandatory. Requests that for example omit the topic (by ending the URL at `/on/[target]` or `/on/[target]/`) are invalid and must return an error.
+
 ## Event Target Specification
 
 In the RUES system, the `[target]` portion of the URL uniquely identifies the target of the event. This segment can represent a general `component` or a specific element within that component. Examples of general component targets include:
 
 ```
-/on/contracts/deploy
 /on/transactions/accepted
+/on/blocks/statechange
+/on/contracts:0100000000000000000000000000000000000000000000000000000000000000/transfer
 ```
 
 For more specific targeting, the URL can specify an individual element within a component, utilizing the colon `:` character to delineate the element. Here are some examples:
 
 ```
-/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/deploy
+/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c586c5e577e429ef3b5e3e464a8da/deposit
 /on/transactions:fe2ffdcdd27be82fc850bc269ff87fb8e72cf0cd4368e49fe947afeb48167f08/accepted
 ```
+
+> [!IMPORTANT]
+> The `contracts` component always requires an entity (contract ID). Unlike standardized components such as `blocks` and `transactions`, contracts are not uniform, so a component-only target (for example `/on/contracts/[topic]`) is invalid.
 
 > [!IMPORTANT]
 > In these URLs, the colon `:` serves as a delimiter that differentiates between the component and its specific element. It is important to note that when the colon appears as part of a component or element name, it must be URL-encoded as `%3A`. However, when used as a delimiter as shown above, it must not be encoded.
