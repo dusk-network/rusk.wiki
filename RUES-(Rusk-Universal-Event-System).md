@@ -87,6 +87,7 @@ GET https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c
 | Name              | Description                           |
 | ----------------- | ------------------------------------- |
 | `Rusk-Version`    | Specifies the compatible Rusk version |
+| `Rusk-Version-Strict` | Enables strict version validation; requires `Rusk-Version` |
 | `Rusk-Session-Id` | Identifies the current session        |
 
 ## Return value
@@ -94,7 +95,7 @@ GET https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee22c
 | Status code             | When                                  |
 | ----------------------- | ------------------------------------- |
 | `200 OK`                | Successful subscription               |
-| `400 Bad Request`       | `Rusk-Version` incompatibility        |
+| `400 Bad Request`       | `Rusk-Version` incompatibility, invalid `Rusk-Version` encoding, or `Rusk-Version-Strict` without `Rusk-Version` |
 | `424 Failed Dependency` | `Rusk-Session-Id` issues              |
 | `404 Not Found`         | `[component]` or `[target]` not found |
 
@@ -126,6 +127,7 @@ DELETE https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee
 | Name              | Description                           |
 | ----------------- | ------------------------------------- |
 | `Rusk-Version`    | Specifies the compatible Rusk version |
+| `Rusk-Version-Strict` | Enables strict version validation; requires `Rusk-Version` |
 | `Rusk-Session-Id` | Identifies the current session        |
 
 ## Return value
@@ -133,7 +135,7 @@ DELETE https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee
 | Status code             | When                                             |
 | ----------------------- | ------------------------------------------------ |
 | `200 OK`                | Successful unsubscription                        |
-| `400 Bad Request`       | `Rusk-Version` incompatibility                   |
+| `400 Bad Request`       | `Rusk-Version` incompatibility, invalid `Rusk-Version` encoding, or `Rusk-Version-Strict` without `Rusk-Version` |
 | `424 Failed Dependency` | `Rusk-Session-Id` issues                         |
 | `404 Not Found`         | `[component]`, `[target]` or `[topic]` not found |
 
@@ -164,6 +166,7 @@ POST https://nodes.dusk.network/on/contracts:efda355bc94a3be09006dc90f3714a0ee22
 | Name              | Description                                                 |
 | ----------------- | ----------------------------------------------------------- |
 | `Rusk-Version`    | Specifies the compatible Rusk version                       |
+| `Rusk-Version-Strict` | Enables strict version validation; requires `Rusk-Version` |
 | `Rusk-Session-Id` | Identifies the current session                              |
 | `Content-Type`    | Usually `application/json` or `application/octet-stream`    |
 | `Content-Length`  | The length of the message body in octets (8-bit bytes).     |
@@ -177,7 +180,7 @@ In this context, the `Rusk-Session-Id` is optional, accommodating scenarios wher
 | --------------------------- | ------------------------------------------------------------------------- |
 | `200 OK`                    | The event was received successfully and a response is generated in return |
 | `202 Accepted`              | The event was received successfully.                                      |
-| `400 Bad Request`           | `Rusk-Version` mismatch                                                   |
+| `400 Bad Request`           | `Rusk-Version` mismatch, invalid `Rusk-Version` encoding, or `Rusk-Version-Strict` without `Rusk-Version` |
 | `424 Failed Dependency`     | `Rusk-Session-Id` does not match                                          |
 | `404 Not Found`             | `[component]` and/or `[target]` and/or `[topic]` cannot be found          |
 | `422 Unprocessable Content` | The event's payload cannot processed with the `Content-Type` given        |
